@@ -33,13 +33,13 @@ function M.preview(quote)
   local count = 0
   -- Lua 5.1 strings are byte-indexed. Cut before a UTF-8 leading byte.
   for start in text:gmatch("()[^\128-\191]") do
-    if count == 80 then
+    if count == 18 then
       text = text:sub(1, start - 1) .. "…"
       break
     end
     count = count + 1
   end
-  return "“" .. text .. "”"
+  return text
 end
 
 function M.format(quote, comment)

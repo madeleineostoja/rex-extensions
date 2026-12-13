@@ -50,14 +50,15 @@ local function run(ctx)
   end
   local target = { session_id = ctx.session_id, block_id = ctx.block_id }
   local quote = clipboard()
-  local title, err = annotation.preview(quote)
-  if not title then
+  local preview, err = annotation.preview(quote)
+  if not preview then
     fail(err)
   end
 
   local comment, why, detail = rex.ui.input({
-    title = title,
-    placeholder = "Add a comment…",
+    -- Rex lays out the title beside the input, so a long title can hide it.
+    title = "Comment",
+    placeholder = preview,
     confirm = "Add to Chat",
   })
   if comment == nil then

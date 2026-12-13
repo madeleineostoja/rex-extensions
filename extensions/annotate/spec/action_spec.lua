@@ -50,6 +50,21 @@ describe("Annotate Selection", function()
     }, paste)
   end)
 
+  it("keeps long previews out of the title and pastes the full quote", function()
+    local quote = string.rep("a", 100)
+    rex.exec = function()
+      return { ok = true, stdout = quote }
+    end
+    rex.ui.input = function(spec)
+      assert.equals("Comment", spec.title)
+      assert.equals(string.rep("a", 18) .. "…", spec.placeholder)
+      return "A comment"
+    end
+    allow_paste(true)
+    action(ctx)
+    assert.equals("\n\n> " .. quote .. "\n\nA comment\n\n", paste.event.payload.text)
+  end)
+
   it("does not send multiline input without bracketed paste", function()
     allow_paste(false)
     assert.has_error(
