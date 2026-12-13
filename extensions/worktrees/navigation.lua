@@ -161,4 +161,76 @@ function M.project_view(project, sessions)
   return {}
 end
 
+-- Use process cwd rather than OSC 7: a shell's last report may not describe
+-- the foreground program. Inspect every local terminal, including detached
+-- blocks and splits in ordinary tabs. A failed inspection is not "closed".
+function M.open_evidence(project)
+  local state = registry.read()
+  local saved = state.projects[project.id]
+  if not saved then
+    return nil, "The project was forgotten. Choose it again."
+  end
+  local managed, directories = {}, {}
+  local server = rex.call("server.status")
+  local sessions = M.sessions()
+  if not server or not server.host_id or not sessions then
+    return { managed = managed, directories = directories, complete = false }
+  end
+  local complete = true
+  for session in pairs(sessions) do
+    local view = rex.session.list_blocks({ session_id = session })
+    if not view then
+      complete = false
+    else
+      local windows = {}
+      for _, block in ipairs(view.blocks or {}) do
+        if block.window_id then
+          windows[block.window_id] = true
+        end
+        if not block.host_id or not block.creator_name then
+          complete = false
+        elseif block.host_id == server.host_id and block.creator_name == terminal then
+          local r =
+            rex.call(terminal .. ".process", { session_id = session, block_id = block.block_id })
+          if not r then
+            complete = false
+          elseif not r.last_exit then
+            local child, foreground = r.child, r.foreground
+            if not child or not foreground or (child.pid ~= foreground.pid and not r.ancestors) then
+              complete = false
+            end
+            local procs = { foreground, child }
+            for _, ancestor in ipairs(r.ancestors or {}) do
+              procs[#procs + 1] = ancestor
+            end
+            for _, proc in pairs(procs) do
+              -- On macOS Rex starts a privileged login wrapper whose cwd is
+              -- not readable. Inspect the shell and foreground program instead.
+              local login = child
+                and foreground
+                and proc.pid == child.pid
+                and proc.pid ~= foreground.pid
+                and proc.path == "/usr/bin/login"
+                and proc.user_id == 0
+              if path.absolute(proc.cwd) then
+                directories[#directories + 1] = proc.cwd
+              elseif not login then
+                complete = false
+              end
+            end
+          end
+        end
+      end
+      if session == saved.session then
+        for checkout, window in pairs(saved.windows) do
+          if windows[window] then
+            managed[checkout] = true
+          end
+        end
+      end
+    end
+  end
+  return { managed = managed, directories = directories, complete = complete }
+end
+
 return M

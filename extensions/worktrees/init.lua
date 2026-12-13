@@ -1,5 +1,6 @@
 local navigation = require("worktrees.navigation")
 local projects = require("worktrees.projects")
+local removal = require("worktrees.removal")
 local worktrees = require("worktrees.worktrees")
 
 local M = {}
@@ -27,8 +28,11 @@ end
 
 function M.setup()
   action("projects", "Projects", projects.run)
-  action("worktrees", "Worktrees", worktrees.run)
+  action("worktrees", "Worktrees", function(ctx)
+    return worktrees.run(ctx, removal.run)
+  end)
   action("new_worktree", "New Worktree", for_project("New Worktree", worktrees.new))
+  action("remove_worktrees", "Remove Worktrees", for_project("Remove Worktrees", removal.run))
 end
 
 return M

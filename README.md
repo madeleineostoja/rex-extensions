@@ -2,7 +2,7 @@
 
 Standalone Lua packages for [Rex](https://www.superlogical.com/rex/).
 
-- [Worktrees](extensions/worktrees/README.md): register local Git repositories, open and create Worktrunk checkouts as Rex tabs.
+- [Worktrees](extensions/worktrees/README.md): register local Git repositories, open Worktrunk checkouts as Rex tabs, and review worktree removal.
 
 ## Development
 

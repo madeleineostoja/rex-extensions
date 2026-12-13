@@ -246,7 +246,7 @@ function M.new(ctx, p, name)
   end
 end
 
-function M.run(ctx)
+function M.run(ctx, remove)
   local p = projects.infer(ctx) or M.change_project(ctx, "Worktrees")
   while p do
     local rows = inventory(p)
@@ -272,6 +272,7 @@ function M.run(ctx)
       }
     end
     items[#items + 1] = { id = "new", title = "New Worktree", icon = "plus" }
+    items[#items + 1] = { id = "remove", title = "Remove Worktrees" }
     items[#items + 1] = { id = "change", title = "Change Project" }
     local choice = ui.pick({
       title = "Worktrees · " .. projects.label(p),
@@ -283,6 +284,8 @@ function M.run(ctx)
       p = M.change_project(ctx, "Worktrees")
     elseif choice == "new" then
       return M.new(ctx, p)
+    elseif choice == "remove" then
+      return remove(ctx, p)
     elseif type(choice) == "table" then
       return M.new(ctx, p, choice.text)
     elseif choice then

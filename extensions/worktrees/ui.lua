@@ -1,3 +1,4 @@
+local path = require("worktrees.path")
 local M = {}
 
 local function answer(value, why, detail)
@@ -16,6 +17,15 @@ end
 
 function M.input(spec)
   return answer(rex.ui.input(spec))
+end
+
+function M.notice(title, lines, button)
+  local items = {}
+  for i, line in ipairs(lines) do
+    items[#items + 1] = { id = tostring(i), title = path.display(line) }
+  end
+  items[#items + 1] = { id = "done", title = button or "Done" }
+  return M.pick({ title = title, items = items })
 end
 
 return M

@@ -19,8 +19,10 @@ function M.worktrees(cwd)
       rows[#rows + 1] = row
     elseif row and key == "branch" then
       row.branch = value:match("^refs/heads/(.+)$")
-    elseif row and key == "bare" then
-      row.bare = true
+    elseif row and key == "HEAD" then
+      row.head = value
+    elseif row and (key == "bare" or key == "detached" or key == "locked" or key == "prunable") then
+      row[key] = true
     end
   end
   if not rows[1] or not path.absolute(rows[1].path) then
@@ -94,6 +96,70 @@ function M.checkout(dir)
   end
   local out = git(root, "symbolic-ref", "--quiet", "HEAD")
   return { path = root, id = common, branch = out and out:match("^refs/heads/(.+)\n$") }
+end
+
+function M.index_allows_removal(indexed)
+  -- Status can hide edits to assume-unchanged or skip-worktree files. A
+  -- gitlink also hides the nested index, even if the submodule is inactive.
+  for entry in indexed:gmatch("([^%z]+)%z") do
+    if entry:match("^[a-zS] ") or entry:match("^%S 160000 ") then
+      return false
+    end
+  end
+  return true
+end
+
+function M.clean_checkout(project, row)
+  local root = git_path(row.path, "--show-toplevel")
+  local common = root == row.path and git_path(root, "--git-common-dir")
+  if common ~= project.id then
+    return nil
+  end
+  local gitdir = git_path(root, "--absolute-git-dir")
+  if not gitdir or gitdir == common then
+    return nil
+  end
+  local indexed = git(root, "ls-files", "-v", "--stage", "-z")
+  if not indexed or not M.index_allows_removal(indexed) then
+    return nil
+  end
+  local status = git(
+    root,
+    "-c",
+    "core.fsmonitor=false",
+    "--no-optional-locks",
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--untracked-files=all",
+    "--ignore-submodules=none"
+  )
+  if status ~= "" then
+    return nil
+  end
+
+  -- A clean index can still be part of an unfinished Git operation.
+  local entries = cmd.output({ "/bin/ls", "-1A", gitdir })
+  if not entries then
+    return nil
+  end
+  for _, marker in ipairs({
+    "MERGE_HEAD",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "REBASE_HEAD",
+    "rebase-apply",
+    "rebase-merge",
+    "sequencer",
+    "BISECT_START",
+    "index.lock",
+  }) do
+    if ("\n" .. entries):find("\n" .. marker .. "\n", 1, true) then
+      return nil
+    end
+  end
+  -- Registration and checkout must both be the entries the user reviewed.
+  return cmd.output({ "/usr/bin/stat", "-f", "%d:%i:%B", root, gitdir })
 end
 
 return M

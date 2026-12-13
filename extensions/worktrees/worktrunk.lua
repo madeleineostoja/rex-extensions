@@ -68,4 +68,70 @@ function M.switch(dir, branch, base)
   return result, err
 end
 
+function M.prune_preview(dir, any_age)
+  local args = { "step", "prune", "--dry-run", "--format=json" }
+  if any_age then
+    args[#args + 1] = "--min-age=0s"
+  end
+  local out, err = wt(dir, args, 30)
+  local rows = not err and decode(out)
+  if not rows or not out:match("^%s*%[") then
+    return nil, err or "Unexpected Worktrunk prune preview."
+  end
+  local indexed = {}
+  for _, row in ipairs(rows) do
+    if row.kind == "worktree" and path.absolute(row.path) then
+      indexed[path.resolve(row.path) or row.path] = row
+    end
+  end
+  return indexed
+end
+
+local function branch_setting(config)
+  return config and config.remove and config.remove["delete-branch"]
+end
+
+function M.branch_policy(dir)
+  local out, err = wt(dir, { "config", "show", "--format=json" })
+  local show = not err and decode(out)
+  if not show or not show.user or not show.system then
+    return "configured", err or "Could not read Worktrunk branch retention settings."
+  end
+  -- The JSON does not expose the effective setting after system, pattern
+  -- and legacy project-ID matching. Leave that resolution to Worktrunk.
+  local config = show.user.config
+  if not config then
+    -- Without a user file this Worktrunk release omits the merged environment
+    -- and system settings from the JSON. Do not infer defaults in that case.
+    local env = cmd.output({ "/usr/bin/env", "-0" })
+    if show.system.exists or not env or ("\0" .. env):find("\0WORKTRUNK_", 1, true) then
+      return "configured"
+    end
+    config = {}
+  end
+  for _, project in pairs(config.projects or {}) do
+    if branch_setting(project) ~= nil then
+      return "configured"
+    end
+  end
+  return branch_setting(config) == false and "keep" or "delete_integrated"
+end
+
+function M.remove(dir, row)
+  local out, err = wt(dir, { "remove", "--foreground", "--format=json", "--", row.path }, 120)
+  local rows = decode(out)
+  local result = rows and rows[1]
+  if
+    not result
+    or #rows ~= 1
+    or result.kind ~= "worktree"
+    or result.branch ~= row.branch
+    or result.path ~= row.path
+    or type(result.branch_outcome) ~= "string"
+  then
+    return nil, err or "Unexpected Worktrunk removal result; verify the checkout and branch."
+  end
+  return result, err
+end
+
 return M
