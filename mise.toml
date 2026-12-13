@@ -1,0 +1,31 @@
+[tools]
+"asdf:mise-plugins/mise-lua" = "5.1.5"
+stylua = "2.6.0"
+
+[tasks.setup]
+description = "Install development rocks locally"
+run = """
+luarocks --tree .rocks install luacheck 1.2.0
+luarocks --tree .rocks install busted 2.3.0
+"""
+
+[tasks.format]
+run = "stylua extensions"
+
+[tasks.format-check]
+run = "stylua --check extensions"
+
+[tasks.lint]
+run = """
+eval "$(luarocks --tree .rocks path)"
+luacheck extensions
+"""
+
+[tasks.test]
+run = """
+eval "$(luarocks --tree .rocks path)"
+LUA_PATH="extensions/?.lua;extensions/?/init.lua;$LUA_PATH" busted extensions --recursive
+"""
+
+[tasks.check]
+depends = ["format-check", "lint", "test"]
