@@ -4,12 +4,20 @@ Register local Git repositories once, then open their checkouts as Rex tabs. Ret
 
 ## Install
 
-This package targets the local macOS Rex server. The tested baseline is Rex API revision 37 and Worktrunk 0.83.0. Put `git` and `wt` on the Rex server's PATH; no Lua dependencies are needed.
+This package targets the local macOS Rex server. The tested baseline is Rex API revision 37 and Worktrunk 0.83.0. Put `git` on the Rex server's PATH and install Worktrunk (`wt`); no Lua dependencies are needed.
 
 Copy this `worktrees/` directory beside your Rex `init.lua` (normally `~/.config/rex/init.lua`). Add:
 
 ```lua
 require("worktrees").setup()
+```
+
+By default, Worktrees looks for `wt` on the server’s PATH. If only your shell can find it, replace the `setup()` line with the absolute path to the executable. For example, with Nix:
+
+```lua
+require("worktrees").setup({
+  wt = os.getenv("HOME") .. "/.nix-profile/bin/wt",
+})
 ```
 
 Check the configuration with `rex config check`, then apply it with `rex config reload`. If you want shortcuts, add bindings such as:

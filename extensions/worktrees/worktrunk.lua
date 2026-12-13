@@ -1,18 +1,24 @@
 local cmd = require("worktrees.command")
 local path = require("worktrees.path")
 local M = {}
+local executable = "wt"
+
+function M.configure(file)
+  assert(file == nil or path.absolute(file), "wt must be an absolute path to Worktrunk")
+  executable = file or "wt"
+end
 
 local function wt(dir, args, timeout)
-  local argv = { "wt" }
+  local argv = { executable }
   for _, arg in ipairs(args) do
     argv[#argv + 1] = arg
   end
   local result, err = cmd.run(argv, dir, timeout)
   if not result or not result.ok then
     local failure = cmd.failure(argv, result, err)
-    if not result then
-      failure = failure .. ". Make sure Worktrunk (wt) is on the Rex server's PATH."
-    elseif failure:lower():find("approv") then
+    if not result and executable == "wt" then
+      failure = failure .. ". Add Worktrunk to the Rex server's PATH or set wt in setup()."
+    elseif result and failure:lower():find("approv") then
       failure = failure
         .. "\nReview hook approvals in an interactive Worktrunk terminal, then retry."
     end

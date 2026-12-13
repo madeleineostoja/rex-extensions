@@ -2,6 +2,7 @@ local navigation = require("worktrees.navigation")
 local projects = require("worktrees.projects")
 local removal = require("worktrees.removal")
 local worktrees = require("worktrees.worktrees")
+local worktrunk = require("worktrees.worktrunk")
 
 local M = {}
 
@@ -26,7 +27,8 @@ local function for_project(title, run)
   end
 end
 
-function M.setup()
+function M.setup(options)
+  worktrunk.configure(options and options.wt)
   action("projects", "Projects", projects.run)
   action("worktrees", "Worktrees", function(ctx)
     return worktrees.run(ctx, removal.run)
