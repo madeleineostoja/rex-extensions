@@ -75,4 +75,25 @@ function M.verify(project)
   return actual, branch
 end
 
+function M.branch_name(dir, name)
+  local out = git(dir, "check-ref-format", "--branch", name)
+  -- Git can expand previous-checkout syntax here. Only accept literal names.
+  return out and cmd.line(out) == name
+end
+
+function M.branch_tip(dir, name)
+  local out = git(dir, "show-ref", "--verify", "--hash", "refs/heads/" .. name)
+  return out and cmd.line(out)
+end
+
+function M.checkout(dir)
+  local root = git_path(dir, "--show-toplevel")
+  local common = root and git_path(root, "--git-common-dir")
+  if not common then
+    return nil
+  end
+  local out = git(root, "symbolic-ref", "--quiet", "HEAD")
+  return { path = root, id = common, branch = out and out:match("^refs/heads/(.+)\n$") }
+end
+
 return M

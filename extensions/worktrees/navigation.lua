@@ -61,6 +61,17 @@ function M.reconcile(project, sessions, view)
   return true
 end
 
+function M.destination(project, checkout)
+  if not project.session then
+    return "new_session"
+  elseif not checkout then
+    return "session", project.session
+  elseif project.windows[checkout] then
+    return "window", project.session, project.windows[checkout]
+  end
+  return "new_window", project.session
+end
+
 local function select(ctx, session, window)
   if session == ctx.session_id then
     return true
@@ -93,7 +104,9 @@ local function rex_label(label)
   return label:sub(1, last) .. "..."
 end
 
-function M.open(ctx, project, label)
+-- checkout is nil for the Projects action: focus a live session as-is, or start
+-- it at primary. A worktree action always names its desired first/active tab.
+function M.open(ctx, project, checkout, label)
   local target = registry.update(function(state)
     local saved = assert(state.projects[project.id], "The project was forgotten. Choose it again.")
     assert(saved.primary == project.primary, "The project changed. Choose it again.")
@@ -103,29 +116,49 @@ function M.open(ctx, project, label)
       view = assert(rex.session.view({ session_id = saved.session }))
     end
     assert(M.reconcile(saved, sessions, view))
-    local window
-    if not saved.session then
-      local name = path.display(path.name(saved.primary))
-      local created = assert(rex.call("session.create", {
-        label = rex_label(name),
-        initial_windows = {
-          {
-            layout = rex.layout.block({
-              flavor = terminal .. ".shell",
-              options = { cwd = saved.primary },
-            }),
-            window_label = rex_label(label or name),
-          },
-        },
-      }))
-      saved.session = created.session_id
-      window = created.initial_windows[1].window_id
-      saved.windows[saved.primary] = window
+    local kind, session, window = M.destination(saved, checkout)
+    if kind == "new_session" or kind == "new_window" then
+      local dir = checkout or saved.primary
+      local spec = {
+        layout = rex.layout.block({ flavor = terminal .. ".shell", options = { cwd = dir } }),
+        window_label = rex_label(label or path.display(path.name(dir))),
+      }
+      if kind == "new_session" then
+        local created = assert(rex.call("session.create", {
+          label = rex_label(path.display(path.name(saved.primary))),
+          initial_windows = { spec },
+        }))
+        session = created.session_id
+        window = created.initial_windows[1].window_id
+        saved.session = session
+      else
+        spec.session_id = session
+        spec.focus = false
+        window = assert(rex.session.new_window(spec)).window_id
+      end
+      saved.windows[dir] = window
     end
     registry.touch(state, saved)
-    return { session = saved.session, window = window }
+    return { session = session, window = window }
   end)
+
+  if target.window and target.session == ctx.session_id then
+    local focused, err = rex.session.focus_window({
+      session_id = target.session,
+      window_id = target.window,
+    })
+    if not focused then
+      return nil, err
+    end
+  end
   return select(ctx, target.session, target.window)
+end
+
+function M.project_view(project, sessions)
+  if project.session and sessions[project.session] then
+    return rex.session.view({ session_id = project.session })
+  end
+  return {}
 end
 
 return M

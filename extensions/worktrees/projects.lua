@@ -135,12 +135,26 @@ function M.pick(ctx, title, manage)
   end
 end
 
+function M.infer(ctx)
+  if not ctx.session_id then
+    return nil
+  end
+  local sessions = assert(navigation.sessions())
+  if sessions[ctx.session_id] then
+    for _, p in pairs(registry.read().projects) do
+      if p.session == ctx.session_id then
+        return p
+      end
+    end
+  end
+end
+
 function M.run(ctx)
   local p = M.pick(ctx, "Projects", true)
   if p then
     local verified, branch = git.verify(p)
     assert(verified, branch)
-    assert(navigation.open(ctx, p, branch and path.display(branch)))
+    assert(navigation.open(ctx, p, nil, branch and path.display(branch)))
   end
 end
 

@@ -14,4 +14,8 @@ function M.pick(spec)
   return answer(rex.ui.pick(spec))
 end
 
+function M.input(spec)
+  return answer(rex.ui.input(spec))
+end
+
 return M
