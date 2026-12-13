@@ -2,6 +2,7 @@
 
 Standalone Lua packages for [Rex](https://www.superlogical.com/rex/).
 
+- [Annotate](extensions/annotate/README.md): quote terminal text and add a comment to an agent's current input without sending it.
 - [Worktrees](extensions/worktrees/README.md): register local Git repositories, open Worktrunk checkouts as Rex tabs, and review worktree removal.
 
 ## Development
