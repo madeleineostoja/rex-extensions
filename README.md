@@ -14,9 +14,7 @@ Quote passages from an agent’s reply and add comments to your draft without se
 
 ## Worktrees
 
-Give each Git project a Rex session and each checkout a tab. Switch between branches, create worktrees and review them before removal.
-
-[![Rex’s project picker, worktree list and prompt for naming a new worktree.](docs/images/worktrees.png)](extensions/worktrees/README.md)
+Open **Worktrees** from a Git checkout to switch tasks or start a new one. Each repository opens as a Rex session, with one tab per checkout. Use **Clean Up** to preview and run Worktrunk’s cleanup.
 
 [Set up and use Worktrees →](extensions/worktrees/README.md#install)
 
@@ -48,7 +46,7 @@ Check and reload the config:
 rex config check && rex config reload
 ```
 
-In the Rex command palette, try [**Annotate Selection**](extensions/annotate/README.md#add-a-comment) on a passage you’ve copied, or open [**Projects**](extensions/worktrees/README.md#open-your-first-worktree) to register a repository.
+In the Rex command palette, try [**Annotate Selection**](extensions/annotate/README.md#add-a-comment) on a passage you’ve copied, or open [**Worktrees**](extensions/worktrees/README.md#switch-or-create) from a Git checkout.
 
 ## Development
 

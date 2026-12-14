@@ -7,343 +7,240 @@ local ui = require("worktrees.ui")
 local wt = require("worktrees.worktrunk")
 local M = {}
 
-local title = "Remove Worktrees"
-
-function M.eligible(row, primary, default, rows)
-  if
-    not path.absolute(row.path)
-    or row.path == primary
-    or row.bare
-    or row.locked
-    or row.prunable
-    or row.detached
-    or not row.branch
-    or row.branch == default
-    or not row.head
-    or not row.head:find("[1-9a-f]")
-  then
-    return false
-  end
-  for _, other in ipairs(rows) do
-    if row ~= other and path.under(other.path, row.path) then
-      return false
-    end
-  end
-  return true
+local function open_tabs(project)
+  local saved = registry.read().projects[project.id] or project
+  return navigation.view(saved, assert(navigation.sessions())).windows
 end
 
-function M.open_state(checkout, evidence)
-  if evidence.managed[checkout] then
-    return "open"
-  end
-  for _, cwd in ipairs(evidence.directories) do
-    if path.under(cwd, checkout) then
-      return "open"
-    end
-  end
-  return evidence.complete and "closed" or "unknown"
-end
-
-function M.preselected(row, aged)
-  local candidate = aged and aged[row.path]
-  return row.integrated == true
-    and candidate ~= nil
-    and candidate.branch == row.branch
-    and row.open == "closed"
-end
-
-local branch_copy = {
-  delete = "Expected to delete the integrated local branch",
-  keep = "Expected to keep the local branch",
-  configured = "Integrated branch: Worktrunk applies configured retention",
-  unknown = "Worktrunk applies retention; it can delete integrated local branches",
-}
-
-local function expectation(row, preview, policy)
-  if policy == "keep" then
-    return "keep"
-  elseif not preview then
-    return "unknown"
-  end
-  local candidate = preview[row.path]
-  if candidate and candidate.branch == row.branch then
-    if candidate.branch_deleted == false then
-      return "keep"
-    elseif candidate.branch_deleted == true then
-      return policy == "delete_integrated" and "delete" or "configured"
-    end
-    return "unknown"
-  end
-  return "keep"
-end
-
-local function topology(p)
-  assert(git.verify(p))
-  local rows = assert(git.worktrees(p.primary))
+local function checkout_map(rows)
+  local by_path = {}
   for _, row in ipairs(rows) do
     if not row.prunable then
-      row.path = path.resolve(row.path) or row.path
+      by_path[row.path] = row
     end
   end
-  return rows
+  return by_path
 end
 
-local function scan(p, wanted)
-  local data = assert(wt.list(p.primary))
-  local default = data.repo.default_branch
-  assert(
-    type(default) == "string",
-    "Worktrunk did not identify the default branch; removal is unavailable."
-  )
-  local aged, age_err
-  if not wanted then
-    aged, age_err = wt.prune_preview(p.primary)
-  end
-  -- This second preview is only for the branch outcome, never for ticking rows.
-  local preview, preview_err = wt.prune_preview(p.primary, true)
-  local policy, policy_err = wt.branch_policy(p.primary)
-  local evidence = assert(navigation.open_evidence(p))
-  local rows = topology(p)
-  local result = {}
-  for _, row in ipairs(rows) do
-    if
-      (not wanted or wanted == row.path)
-      and not path.under(p.id, row.path)
-      and M.eligible(row, p.primary, default, rows)
-    then
-      local identity = git.clean_checkout(p, row)
-      if identity then
-        row.identity = identity
-        row.open = M.open_state(row.path, evidence)
-        row.outcome = expectation(row, preview, policy)
-        row.integrated = preview and preview[row.path] and preview[row.path].branch == row.branch
-        row.selected = M.preselected(row, aged)
-        row.default = default
-        result[#result + 1] = row
+local function reconcile(project, before, removed, errors)
+  local ok, save_err = pcall(function()
+    local saved = registry.read().projects[project.id]
+    if not saved or not next(saved.windows) then
+      return
+    end
+    -- Include tabs opened during the prompt, but don't compare a later
+    -- association with an inventory taken before that tab existed.
+    local rows, err = git.inventory(project)
+    local live = rows and checkout_map(rows)
+    if err then
+      errors[#errors + 1] = "Could not check remaining checkouts: " .. err
+    end
+    local gone = {}
+    for checkout, window in pairs(saved.windows) do
+      local prior = before[checkout]
+      if
+        (live and not live[checkout]) or (removed[checkout] and prior and prior.id == window.id)
+      then
+        gone[checkout] = window.id
       end
     end
-  end
-  return result, age_err or preview_err or policy_err
-end
-
-function M.unchanged(before, after)
-  if not after then
-    return nil, "The checkout is no longer eligible or present."
-  end
-  if
-    before.path ~= after.path
-    or before.identity ~= after.identity
-    or before.branch ~= after.branch
-    or before.head ~= after.head
-  then
-    return nil, "The checkout identity or branch tip changed."
-  end
-  if
-    before.default ~= after.default
-    or before.outcome ~= after.outcome
-    or before.integrated ~= after.integrated
-  then
-    return nil, "The expected branch outcome changed."
-  end
-  if before.open ~= after.open then
-    return nil, "The Rex terminal warning changed."
-  end
-  return true
-end
-
-local function warning(open)
-  if open == "open" then
-    return "Open in Rex. Shells can be left in a deleted directory; editors may have unsaved buffers and processes may fail."
-  elseif open == "unknown" then
-    return "Rex could not check every terminal. If open, shells and processes can fail and editors may have unsaved buffers."
-  end
-  return "No open Rex terminal found. Other apps and processes were not checked."
-end
-
-local function confirm(p, selected)
-  local items = {
-    { id = "cancel", title = "Cancel" },
-    { id = "warning", title = "Ignored files can be lost", subtitle = path.display(p.primary) },
-  }
-  for _, row in ipairs(selected) do
-    if row.open ~= "closed" then
-      items[#items + 1] = {
-        id = "terminal_warning",
-        title = "Open terminals stay running",
-        subtitle = "Shells and processes may fail; editors may have unsaved buffers.",
-      }
-      break
+    if next(gone) then
+      registry.update(function(state)
+        local p = state.projects[project.id]
+        if p then
+          for checkout, id in pairs(gone) do
+            if p.windows[checkout] and p.windows[checkout].id == id then
+              p.windows[checkout] = nil
+            end
+          end
+        end
+      end)
     end
+  end)
+  if not ok then
+    errors[#errors + 1] = "Could not update tab associations: " .. tostring(save_err)
   end
-  for i, row in ipairs(selected) do
+end
+
+local function name(row)
+  return path.display(row.branch or (row.path and path.name(row.path)) or "Stale worktree")
+end
+
+function M.preview_rows(rows, windows)
+  local items = { { id = "cancel", title = "Cancel" } }
+  local names = {}
+  for _, row in ipairs(rows) do
+    names[name(row)] = (names[name(row)] or 0) + 1
+  end
+  for i, row in ipairs(rows) do
+    local title = name(row)
+    local detail = {}
+    if row.kind == "stale_worktree" or (row.kind == "branch_only" and row.path) then
+      detail[#detail + 1] = "Stale entry"
+    elseif row.kind == "branch_only" then
+      detail[#detail + 1] = "Branch only"
+    end
+    if row.path and row.branch and row.branch_deleted == false then
+      detail[#detail + 1] = "Keep branch"
+    end
+    if windows[row.path] then
+      detail[#detail + 1] = "Open in Rex"
+    end
     items[#items + 1] = {
       id = tostring(i),
-      title = path.display(row.path),
-      subtitle = path.display(row.branch) .. " · " .. branch_copy[row.outcome],
-      detail = row.open == "open" and "Open in Rex"
-        or (row.open == "unknown" and "Open status unknown" or nil),
+      title = title,
+      subtitle = names[title] > 1 and row.path and path.short(row.path) or nil,
+      detail = #detail > 0 and table.concat(detail, " · ") or nil,
+      icon = "branch",
     }
   end
   items[#items + 1] = {
-    id = "remove",
-    title = "Remove " .. #selected .. (#selected == 1 and " Worktree" or " Worktrees"),
-    subtitle = "Remove only the listed checkouts",
+    id = "cleanup",
+    title = "Clean Up",
+    subtitle = "Worktrunk checks again. Ignored files may be lost; tabs stay open.",
   }
-  -- A path row opens its full warning, never a destructive action.
-  while true do
-    local choice = ui.pick({ title = "Confirm Removal · " .. projects.label(p), items = items })
-    if not choice or choice == "cancel" then
-      return false
-    elseif choice == "remove" then
-      return true
-    end
-    local row = selected[tonumber(choice)]
-    if
-      row
-      and not ui.notice(
-        path.display(row.path),
-        { branch_copy[row.outcome], warning(row.open) },
-        "Back to Review"
-      )
-    then
-      return false
-    end
-  end
+  return items
 end
 
-local summaries = {
-  deleted = "Local branch deleted",
-  not_attempted = "Local branch retained",
-  retained_unmerged = "Local branch retained (unmerged)",
-  retained_checked_out = "Local branch retained (checked out elsewhere)",
-  retained_raced = "Local branch retained (changed during removal)",
-  retained_failed = "Checkout removed, but branch deletion failed",
-}
-
-local function forget_window(p, checkout)
-  registry.update(function(state)
-    local saved = state.projects[p.id]
-    if saved and saved.primary == p.primary then
-      saved.windows[checkout] = nil
-    end
-  end)
+local function preview_key(row)
+  return table.concat({ row.kind, row.branch or "", row.path or "" }, "\0")
 end
 
-local function removed(p, row)
-  local rows = git.worktrees(p.primary)
-  if not rows then
-    return false
-  end
-  for _, current in ipairs(rows) do
-    if (path.resolve(current.path) or current.path) == row.path and not current.prunable then
-      return false
-    end
-  end
-  return true
-end
-
-local function execute(p, row)
-  -- Only non-interactive operations are protected here. Errors on one path
-  -- must not erase diagnostics from earlier paths or expand the selection.
-  local ok, current = pcall(scan, p, row.path)
-  if not ok then
-    return "Skipped: " .. tostring(current)
-  end
-  local same, why = M.unchanged(row, current[1])
-  if not same then
-    return "Skipped: " .. why
-  end
-  local result, err = wt.remove(p.primary, row)
-  local gone = result ~= nil or removed(p, row)
-  local note
-  if gone then
-    local saved, save_err = pcall(forget_window, p, row.path)
-    if not saved then
-      note = " Could not save the tab association: " .. tostring(save_err)
-    end
-  end
-  if result then
-    return (summaries[result.branch_outcome] or ("Branch outcome: " .. result.branch_outcome))
-      .. (err and (". Worktrunk reported: " .. err) or "")
-      .. (note or "")
-  end
-  if gone then
-    local tip = git.branch_tip(p.primary, row.branch)
-    return "Checkout gone; "
-      .. (tip and "local branch still exists" or "could not verify the local branch")
-      .. ". Worktrunk reported: "
-      .. tostring(err)
-      .. (note or "")
-  end
-  return "Not confirmed removed: " .. tostring(err)
-end
-
-function M.run(_, p)
-  local candidates, err = scan(p)
+function M.cleanup(_, project)
+  assert(git.inventory(project))
+  local identity = assert(git.repository_identity(project))
+  local title = "Clean Up · " .. projects.label(project)
+  local candidates = assert(wt.preview(project.primary))
   if #candidates == 0 then
-    ui.notice(title .. " · " .. projects.label(p), { err or "No eligible worktrees." })
-    return
+    return ui.notice(title, { "Nothing eligible for cleanup." })
   end
-  if err then
-    local next_step = ui.pick({
-      title = "Removal Preview Incomplete · " .. projects.label(p),
-      items = {
-        { id = "cancel", title = "Cancel" },
-        { id = "continue", title = "Review candidates", subtitle = path.display(err) },
-      },
-    })
-    if next_step ~= "continue" then
+  local windows = open_tabs(project)
+  local items = M.preview_rows(candidates, windows)
+  while true do
+    local choice = ui.pick({ title = title, items = items })
+    if not choice or choice == "cancel" then
       return
+    elseif choice == "cleanup" then
+      break
     end
   end
-  local items = {}
-  for i, row in ipairs(candidates) do
-    local detail
-    if row.open == "open" then
-      detail = "Open in Rex"
-    elseif row.open == "unknown" then
-      detail = "Open status unknown"
-    elseif row.integrated then
-      detail = "Integrated"
-    elseif not err then
-      detail = "Unmerged"
+
+  assert(git.inventory(project))
+  assert(
+    git.repository_identity(project) == identity,
+    "The repository was replaced while the preview was open. Reopen Clean Up."
+  )
+  local rows, err, diagnostics = wt.cleanup(project.primary)
+  local removed, expected, errors = {}, {}, {}
+  if err then
+    errors[#errors + 1] = err
+  end
+  for _, row in ipairs(candidates) do
+    expected[preview_key(row)] = true
+  end
+  for _, row in ipairs(rows or {}) do
+    expected[preview_key(row)] = nil
+    if row.path then
+      removed[row.path] = true
     end
-    items[#items + 1] = {
+    if row.branch_outcome == "retained_failed" or row.branch_outcome == "retained_raced" then
+      errors[#errors + 1] = name(row) .. ": local branch could not be deleted."
+    end
+  end
+  if rows and next(expected) then
+    for _, row in ipairs(candidates) do
+      if expected[preview_key(row)] then
+        errors[#errors + 1] = name(row) .. ": not reported cleaned up."
+      end
+    end
+    if not err and diagnostics and diagnostics ~= "" then
+      errors[#errors + 1] = diagnostics
+    end
+  end
+  reconcile(project, windows, removed, errors)
+  if #errors > 0 then
+    ui.notice("Check Cleanup Results · " .. projects.label(project), errors)
+  end
+end
+
+function M.same_checkout(row, current, identity)
+  return current
+    and not current.locked
+    and row.branch == current.branch
+    and row.head == current.head
+    and row.identity ~= nil
+    and row.identity == identity
+end
+
+function M.remove(_, project)
+  local rows = assert(git.inventory(project))
+  local windows = open_tabs(project)
+  local items, candidates, names = {}, {}, {}
+  for i = 2, #rows do
+    local row = rows[i]
+    if not row.locked and not row.prunable and not row.bare then
+      row.identity = git.identity(project, row)
+      if row.identity then
+        candidates[#candidates + 1] = row
+        names[name(row)] = (names[name(row)] or 0) + 1
+      end
+    end
+  end
+  for i, row in ipairs(candidates) do
+    items[i] = {
       id = tostring(i),
-      title = path.display(row.branch),
-      subtitle = path.short(row.path),
+      title = name(row),
+      subtitle = names[name(row)] > 1 and path.short(row.path) or nil,
+      detail = windows[row.path] and "Open · tab stays open" or nil,
       icon = "branch",
-      detail = detail,
-      selected = row.selected and not err,
     }
   end
+  local title = "Remove Worktrees · " .. projects.label(project)
+  if #items == 0 then
+    return ui.notice(title, { "No linked worktrees to remove." })
+  end
   local choices = ui.pick({
-    title = title .. " · " .. projects.label(p),
+    title = title,
+    placeholder = "May delete ignored files and integrated local branches",
     items = items,
     multiple = true,
-    confirm = "Review selected",
+    confirm = "Remove Selected",
   })
   if not choices or #choices == 0 then
     return
   end
-  local selected = {}
-  for _, id in ipairs(choices) do
-    selected[#selected + 1] = candidates[tonumber(id)]
+
+  local removed, errors = {}, {}
+  for _, choice in ipairs(choices) do
+    local row = candidates[tonumber(choice)]
+    local latest, err = git.inventory(project)
+    if latest then
+      local current = checkout_map(latest)[row.path]
+      local identity = current and git.identity(project, current)
+      if M.same_checkout(row, current, identity) then
+        local result
+        result, err = wt.remove(project.primary, row.path)
+        if result then
+          removed[row.path] = true
+          if
+            result.branch_outcome == "retained_failed"
+            or result.branch_outcome == "retained_raced"
+          then
+            err = err or "Checkout removed; local branch could not be deleted."
+          end
+        end
+      else
+        err = "Checkout changed; select it again if you still want to remove it."
+      end
+    end
+    if err then
+      errors[#errors + 1] = row.path .. ": " .. err
+    end
   end
-  if not confirm(p, selected) then
-    return
+  reconcile(project, windows, removed, errors)
+  if #errors > 0 then
+    ui.notice("Check Removal Results · " .. projects.label(project), errors)
   end
-  local results = {}
-  for i, row in ipairs(selected) do
-    local ok, outcome = pcall(execute, p, row)
-    results[#results + 1] = {
-      id = tostring(i),
-      title = path.display(row.path),
-      subtitle = path.display(ok and outcome or ("Check the outcome: " .. tostring(outcome))),
-    }
-  end
-  results[#results + 1] = { id = "done", title = "Done" }
-  ui.pick({ title = "Removal Results · " .. projects.label(p), items = results })
 end
 
 return M

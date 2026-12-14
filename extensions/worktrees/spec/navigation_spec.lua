@@ -1,27 +1,122 @@
+local git = require("worktrees.git")
 local navigation = require("worktrees.navigation")
+local path = require("worktrees.path")
+local projects = require("worktrees.projects")
+local registry = require("worktrees.registry")
+local ui = require("worktrees.ui")
+local worktrees = require("worktrees.worktrees")
 
-describe("managed Rex associations", function()
-  it("preserves a renamed session and only reuses tabs still in it", function()
-    local p = { session = "s", windows = { ["/live"] = "w", ["/moved"] = "x" } }
-    local sessions = { s = { label = "renamed" }, other = { label = "project" } }
-    local view = { session_id = "s", windows = { { window_id = "w" } } }
-    assert.is_true(navigation.reconcile(p, sessions, view))
-    assert.same({ ["/live"] = "w" }, p.windows)
-    assert.same({ "session", "s" }, { navigation.destination(p) })
-    assert.same({ "window", "s", "w" }, { navigation.destination(p, "/live") })
-    assert.same({ "new_window", "s" }, { navigation.destination(p, "/moved") })
+describe("repository context", function()
+  local project = { id = "/repo/.git", primary = "/repo", session = "session" }
+  local other = { id = "/other/.git", primary = "/other" }
+
+  before_each(function()
+    stub(registry, "read", { projects = { [project.id] = project } })
+    stub(navigation, "cwd", "/other/subdirectory")
+    stub(git, "project", other)
+    stub(projects, "pick", project)
   end)
 
-  it("does not adopt a same-named session when the managed session is gone", function()
-    local p = { session = "old", windows = { ["/live"] = "w" } }
-    assert.is_true(navigation.reconcile(p, { new = { label = "project" } }))
-    assert.same({}, p.windows)
-    assert.same({ "new_session" }, { navigation.destination(p, "/live") })
+  after_each(function()
+    registry.read:revert()
+    navigation.cwd:revert()
+    git.project:revert()
+    projects.pick:revert()
   end)
 
-  it("preserves associations when a live session cannot be inspected", function()
-    local p = { session = "s", windows = { ["/live"] = "w" } }
-    assert.is_nil(navigation.reconcile(p, { s = {} }))
-    assert.same({ session = "s", windows = { ["/live"] = "w" } }, p)
+  it("uses an explicit choice before session or terminal context", function()
+    assert.equals(other, projects.resolve({ session_id = "session" }, other))
+    assert.stub(registry.read).was_not_called()
+  end)
+
+  it("resolves a project session without a focused block or cwd", function()
+    assert.equals(project, projects.resolve({ session_id = "session" }))
+    assert.stub(navigation.cwd).was_not_called()
+    assert.stub(projects.pick).was_not_called()
+  end)
+
+  it("uses the terminal repository in an unmanaged session", function()
+    assert.equals(other, projects.resolve({ session_id = "scratch", block_id = "shell" }))
+    assert.stub(git.project).was_called_with("/other/subdirectory")
+    assert.stub(projects.pick).was_not_called()
+  end)
+
+  it("asks for a project when the terminal has no repository", function()
+    git.project:revert()
+    stub(git, "project", nil, "not a Git repository")
+    assert.equals(project, projects.resolve({}))
+    assert.stub(projects.pick).was_called()
+  end)
+end)
+
+describe("opening a repository", function()
+  it("resumes a live project as-is even when opened by path", function()
+    local project = { id = "/repo/.git", primary = "/repo", session = "session" }
+    local pick = stub(ui, "pick", { text = project.primary })
+    local resolve = stub(path, "resolve", project.primary)
+    local discover = stub(git, "project", { id = project.id, primary = project.primary })
+    local read = stub(registry, "read", { projects = { [project.id] = project } })
+    local sessions = stub(navigation, "sessions", { session = {} })
+    local open = stub(navigation, "open")
+    local ctx = { session_id = "outside" }
+    local ok, err = pcall(function()
+      projects.run(ctx)
+      assert.stub(open).was_called_with(ctx, project)
+    end)
+    for _, s in ipairs({ pick, resolve, discover, read, sessions, open }) do
+      s:revert()
+    end
+    assert.is_true(ok, err)
+  end)
+end)
+
+describe("worktree navigation", function()
+  local old_rex
+  before_each(function()
+    old_rex = _G.rex
+  end)
+  after_each(function()
+    _G.rex = old_rex
+  end)
+
+  it("reuses live tab IDs and ignores closed tabs without mutating saved state", function()
+    _G.rex = {
+      session = {
+        view = function()
+          return { active_window_id = "renamed", windows = { { window_id = "renamed" } } }
+        end,
+      },
+    }
+    local project = {
+      session = "session",
+      windows = { ["/active"] = { id = "renamed", recent = 4 }, ["/closed"] = { id = "closed" } },
+    }
+    local view = navigation.view(project, { session = { label = "renamed session" } })
+    assert.equals("renamed", view.windows["/active"].id)
+    assert.is_nil(view.windows["/closed"])
+    assert.is_not_nil(project.windows["/closed"])
+    assert.is_nil(navigation.view(project, {}).session)
+  end)
+
+  it("uses the latest other open checkout as the default instead of the current tab", function()
+    local main, current, previous =
+      { path = "/main" }, { path = "/current" }, { path = "/previous" }
+    local view = {
+      session = "repo",
+      active = "current",
+      windows = {
+        ["/current"] = { id = "current", recent = 8 },
+        ["/previous"] = { id = "previous", recent = 7 },
+      },
+    }
+    local ordered = worktrees.order(
+      { main, current, previous, { path = "/gone", prunable = true } },
+      view,
+      "repo"
+    )
+    assert.equals(previous, ordered[1].row)
+    assert.equals(current, ordered[2].row)
+    assert.equals(main, ordered[3].row)
+    assert.equals(3, #ordered)
   end)
 end)

@@ -1,74 +1,115 @@
 local git = require("worktrees.git")
-local remove = require("worktrees.removal")
+local removal = require("worktrees.removal")
+local registry = require("worktrees.registry")
+local ui = require("worktrees.ui")
+local navigation = require("worktrees.navigation")
+local wt = require("worktrees.worktrunk")
 
-describe("worktree removal", function()
-  it("rejects index entries that can hide work from status", function()
-    assert.is_true(git.index_allows_removal("H 100644 abc 0\tfile\0"))
-    assert.is_false(git.index_allows_removal("h 100644 abc 0\tfile\0"))
-    assert.is_false(git.index_allows_removal("S 100644 abc 0\tfile\0"))
-    assert.is_false(git.index_allows_removal("H 160000 abc 0\tmodule\0"))
+describe("worktree maintenance", function()
+  local project = { id = "/repo/.git", primary = "/repo" }
+  local a = { path = "/a", branch = "a", head = "abc" }
+  local b = { path = "/b", branch = "b", head = "def" }
+
+  before_each(function()
+    stub(git, "inventory", { { path = project.primary }, a, b })
+    stub(git, "identity", "identity")
+    stub(git, "repository_identity", "repo identity")
+    stub(navigation, "sessions", {})
+    stub(registry, "read", { projects = {} })
+    stub(ui, "pick")
+    stub(wt, "remove", { branch_outcome = "deleted" })
+    stub(wt, "preview", { { kind = "worktree", path = "/a", branch = "a", branch_deleted = true } })
+    stub(wt, "cleanup", {})
   end)
-  it("excludes primary, locked, prunable, detached and nested-checkout parents", function()
-    local row = { path = "/work", head = "abc", branch = "feature" }
-    assert.is_true(remove.eligible(row, "/main", "main", { row }))
-    assert.is_false(remove.eligible(row, "/work", "main", { row }))
-    assert.is_false(remove.eligible(row, "/main", "feature", { row }))
-    assert.is_false(remove.eligible(row, "/main", "main", { row, { path = "/work/child" } }))
-    for _, flag in ipairs({ "locked", "prunable", "detached" }) do
-      row[flag] = true
-      assert.is_false(remove.eligible(row, "/main", "main", { row }))
-      row[flag] = nil
-    end
+
+  after_each(function()
+    git.inventory:revert()
+    git.identity:revert()
+    git.repository_identity:revert()
+    navigation.sessions:revert()
+    registry.read:revert()
+    ui.pick:revert()
+    wt.remove:revert()
+    wt.preview:revert()
+    wt.cleanup:revert()
+  end)
+
+  it("does not run cleanup when an informational row is chosen and then dismissed", function()
+    local calls = 0
+    ui.pick.invokes(function()
+      calls = calls + 1
+      return calls == 1 and "1" or nil
+    end)
+    removal.cleanup({}, project)
+    assert.equals(2, calls)
+    assert.stub(wt.cleanup).was_not_called()
+  end)
+
+  it("does not prune a replacement repository at the previewed path", function()
+    ui.pick.invokes(function()
+      git.repository_identity.returns("replacement identity")
+      return "cleanup"
+    end)
+    assert.has_error(function()
+      removal.cleanup({}, project)
+    end, "The repository was replaced while the preview was open. Reopen Clean Up.")
+    assert.stub(wt.cleanup).was_not_called()
+  end)
+
+  it("removes only an explicitly selected checkout, by path", function()
+    ui.pick.returns({ "2" })
+    removal.remove({}, project)
+    assert.stub(wt.remove).was_called_with(project.primary, b.path)
+    assert.stub(wt.remove).was_called(1)
+    assert.stub(wt.preview).was_not_called()
   end)
 
   it(
-    "preselects only an age-qualified candidate with the reviewed branch and no open evidence",
+    "clears tabs opened before removal without dropping tabs opened after the final inventory",
     function()
-      local row = { path = "/work", branch = "feature", integrated = true }
-      local aged = { ["/work"] = { branch = "feature" } }
-      local evidence = { managed = {}, directories = { "/work/subdir" }, complete = true }
-      row.open = remove.open_state(row.path, evidence)
-      assert.equals("open", row.open)
-      assert.is_false(remove.preselected(row, aged))
-      evidence.directories = { "/work-other/subdir" }
-      evidence.complete = false
-      row.open = remove.open_state(row.path, evidence)
-      assert.equals("unknown", row.open)
-      assert.is_false(remove.preselected(row, aged))
-      evidence.complete = true
-      row.open = remove.open_state(row.path, evidence)
-      assert.equals("closed", row.open)
-      assert.is_false(remove.preselected(row, {}))
-      assert.is_false(remove.preselected(row, nil))
-      assert.is_true(remove.preselected(row, aged))
-      row.integrated = false
-      assert.is_false(remove.preselected(row, aged))
+      local windows = { [b.path] = { id = "removed-window" } }
+      local saved = { projects = { [project.id] = { windows = windows } } }
+      local update = stub(registry, "update", function(fn)
+        windows["/new"] = { id = "new-window" }
+        fn(saved)
+      end)
+      ui.pick.invokes(function()
+        registry.read.returns(saved)
+        return { "2" }
+      end)
+      wt.remove.invokes(function()
+        git.inventory.returns({ { path = project.primary }, a })
+        return { branch_outcome = "deleted" }
+      end)
+      local ok, err = pcall(removal.remove, {}, project)
+      update:revert()
+      assert.is_true(ok, err)
+      assert.is_nil(windows[b.path])
+      assert.equals("new-window", windows["/new"].id)
     end
   )
 
-  it("rejects a replacement checkout and a newly open terminal after review", function()
-    local row = {
-      path = "/work",
-      branch = "feature",
-      head = "abc",
-      identity = "inode",
-      open = "closed",
-      outcome = "keep",
-    }
-    local current = {
-      path = "/work",
-      branch = "feature",
-      head = "abc",
-      identity = "inode",
-      open = "closed",
-      outcome = "keep",
-    }
-    assert.is_true(remove.unchanged(row, current))
-    current.open = "open"
-    assert.is_nil(remove.unchanged(row, current))
-    current.open = "closed"
-    current.identity = "new inode"
-    assert.is_nil(remove.unchanged(row, current))
-    assert.is_nil(remove.unchanged(row, nil))
+  it("rejects a replacement checkout, a changed tip and a newly locked checkout", function()
+    local row = { path = "/a", branch = "a", head = "abc", identity = "before" }
+    assert.is_true(removal.same_checkout(row, { branch = "a", head = "abc" }, "before"))
+    assert.is_false(removal.same_checkout(row, { branch = "a", head = "abc" }, "after"))
+    assert.is_false(removal.same_checkout(row, { branch = "a", head = "new" }, "before"))
+    assert.is_false(
+      removal.same_checkout(row, { branch = "a", head = "abc", locked = true }, "before")
+    )
+  end)
+
+  it("shows branch-only and retained branch exceptions without selecting anything", function()
+    local rows = removal.preview_rows({
+      { kind = "branch_only", branch = "old", branch_deleted = true },
+      { kind = "worktree", branch = "keep", path = "/keep", branch_deleted = false },
+      { kind = "branch_only", branch = "missing", path = "/missing", branch_deleted = false },
+    }, { ["/keep"] = true })
+    assert.equals("cancel", rows[1].id)
+    assert.equals("Branch only", rows[2].detail)
+    assert.equals("Keep branch · Open in Rex", rows[3].detail)
+    assert.equals("Stale entry · Keep branch", rows[4].detail)
+    assert.equals("cleanup", rows[5].id)
+    assert.is_nil(rows[3].selected)
   end)
 end)

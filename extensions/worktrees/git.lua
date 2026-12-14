@@ -2,12 +2,20 @@ local cmd = require("worktrees.command")
 local path = require("worktrees.path")
 local M = {}
 
-local function git(cwd, ...)
-  return cmd.output({ "git", ... }, cwd)
+local function git(dir, ...)
+  return cmd.output({ "git", ... }, dir)
 end
 
-function M.worktrees(cwd)
-  local out, err = git(cwd, "worktree", "list", "--porcelain", "-z")
+local function git_path(dir, option)
+  local out, err = git(dir, "rev-parse", "--path-format=absolute", option)
+  if not out then
+    return nil, err
+  end
+  return path.resolve(cmd.line(out))
+end
+
+function M.worktrees(dir)
+  local out, err = git(dir, "worktree", "list", "--porcelain", "-z")
   if not out then
     return nil, err
   end
@@ -15,33 +23,28 @@ function M.worktrees(cwd)
   for field in out:gmatch("([^%z]+)%z") do
     local key, value = field:match("^(%S+) ?(.*)$")
     if key == "worktree" then
+      if not path.absolute(value) then
+        return nil, "Git did not return an absolute checkout path."
+      end
       row = { path = value }
       rows[#rows + 1] = row
     elseif row and key == "branch" then
       row.branch = value:match("^refs/heads/(.+)$")
     elseif row and key == "HEAD" then
       row.head = value
-    elseif row and (key == "bare" or key == "detached" or key == "locked" or key == "prunable") then
+    elseif row and (key == "bare" or key == "locked" or key == "prunable") then
       row[key] = true
     end
   end
-  if not rows[1] or not path.absolute(rows[1].path) then
+  if #rows == 0 then
     return nil, "Git did not return a primary checkout."
   end
   return rows
 end
 
-local function git_path(cwd, option)
-  local out, err = git(cwd, "rev-parse", "--path-format=absolute", option)
-  if not out then
-    return nil, err
-  end
-  return path.resolve(cmd.line(out))
-end
-
 function M.project(dir)
-  local common, err = git_path(dir, "--git-common-dir")
-  if not common then
+  local id, err = git_path(dir, "--git-common-dir")
+  if not id then
     return nil, err
   end
   local rows
@@ -50,116 +53,79 @@ function M.project(dir)
     return nil, err
   end
   if rows[1].bare then
-    return nil, "A project needs a primary checkout; bare repositories are not supported."
+    return nil, "Open a repository with a working checkout."
   end
   local primary
   primary, err = path.resolve(rows[1].path)
   if not primary then
-    return nil, "Primary checkout " .. path.display(rows[1].path) .. " is unavailable: " .. err
+    return nil, err
   end
-  local primary_common
-  primary_common, err = git_path(primary, "--git-common-dir")
-  if primary_common ~= common then
-    return nil, err or "The primary checkout belongs to another repository."
+  if git_path(primary, "--git-common-dir") ~= id then
+    return nil, "The primary checkout no longer belongs to this repository."
   end
-  return { id = common, primary = primary }, rows[1].branch
+  return { id = id, primary = primary }
 end
 
-function M.verify(project)
-  local actual, branch = M.project(project.primary)
-  if not actual or actual.id ~= project.id or actual.primary ~= project.primary then
-    return nil,
-      "Project unavailable: "
-        .. path.display(project.primary)
-        .. ". Use Projects to forget this entry or add the repository at its current path."
-        .. (not actual and (" " .. branch) or "")
+function M.inventory(project)
+  local rows, err = M.worktrees(project.primary)
+  if not rows then
+    return nil, err
   end
-  return actual, branch
+  local primary = not rows[1].bare and path.resolve(rows[1].path)
+  if primary ~= project.primary or git_path(project.primary, "--git-common-dir") ~= project.id then
+    return nil, "Repository changed. Use Projects to open it again."
+  end
+  rows[1].path = primary
+  return rows
+end
+
+function M.checkout(project, row)
+  local root = git_path(row.path, "--show-toplevel")
+  if root ~= row.path or git_path(root, "--git-common-dir") ~= project.id then
+    return nil, "Checkout changed or is unavailable: " .. path.display(row.path)
+  end
+  local ref = git(root, "symbolic-ref", "--quiet", "HEAD")
+  local branch = ref and ref:match("^refs/heads/(.+)\n$")
+  if branch ~= row.branch then
+    return nil, "The branch at " .. path.display(row.path) .. " changed. Reopen Worktrees."
+  end
+  return root
+end
+
+local function fingerprint(first, second)
+  return cmd.output({ "/usr/bin/stat", "-f", "%d:%i:%B", first, second })
+end
+
+function M.repository_identity(project)
+  return fingerprint(project.primary, project.id)
+end
+
+function M.identity(project, row)
+  local root = M.checkout(project, row)
+  local gitdir = root and git_path(root, "--absolute-git-dir")
+  if not gitdir or gitdir == project.id or path.under(project.id, root) then
+    return nil
+  end
+  -- A path can be reused while the picker is open. Check both the directory
+  -- and its Git registration before handing the selected path to Worktrunk.
+  return fingerprint(root, gitdir)
 end
 
 function M.branch_name(dir, name)
+  if name == "" or name == "@" or name == "-" or name == "^" or name:find("%z") then
+    return false
+  end
   local out = git(dir, "check-ref-format", "--branch", name)
-  -- Git can expand previous-checkout syntax here. Only accept literal names.
   return out and cmd.line(out) == name
 end
 
-function M.branch_tip(dir, name)
-  local out = git(dir, "show-ref", "--verify", "--hash", "refs/heads/" .. name)
-  return out and cmd.line(out)
-end
-
-function M.checkout(dir)
-  local root = git_path(dir, "--show-toplevel")
-  local common = root and git_path(root, "--git-common-dir")
-  if not common then
-    return nil
+function M.has_branch(dir, name)
+  local ref = "refs/heads/" .. name
+  local out, err = git(dir, "for-each-ref", "--format=%(refname)", ref)
+  if not out then
+    return nil, err
   end
-  local out = git(root, "symbolic-ref", "--quiet", "HEAD")
-  return { path = root, id = common, branch = out and out:match("^refs/heads/(.+)\n$") }
-end
-
-function M.index_allows_removal(indexed)
-  -- Status can hide edits to assume-unchanged or skip-worktree files. A
-  -- gitlink also hides the nested index, even if the submodule is inactive.
-  for entry in indexed:gmatch("([^%z]+)%z") do
-    if entry:match("^[a-zS] ") or entry:match("^%S 160000 ") then
-      return false
-    end
-  end
-  return true
-end
-
-function M.clean_checkout(project, row)
-  local root = git_path(row.path, "--show-toplevel")
-  local common = root == row.path and git_path(root, "--git-common-dir")
-  if common ~= project.id then
-    return nil
-  end
-  local gitdir = git_path(root, "--absolute-git-dir")
-  if not gitdir or gitdir == common then
-    return nil
-  end
-  local indexed = git(root, "ls-files", "-v", "--stage", "-z")
-  if not indexed or not M.index_allows_removal(indexed) then
-    return nil
-  end
-  local status = git(
-    root,
-    "-c",
-    "core.fsmonitor=false",
-    "--no-optional-locks",
-    "status",
-    "--porcelain=v1",
-    "-z",
-    "--untracked-files=all",
-    "--ignore-submodules=none"
-  )
-  if status ~= "" then
-    return nil
-  end
-
-  -- A clean index can still be part of an unfinished Git operation.
-  local entries = cmd.output({ "/bin/ls", "-1A", gitdir })
-  if not entries then
-    return nil
-  end
-  for _, marker in ipairs({
-    "MERGE_HEAD",
-    "CHERRY_PICK_HEAD",
-    "REVERT_HEAD",
-    "REBASE_HEAD",
-    "rebase-apply",
-    "rebase-merge",
-    "sequencer",
-    "BISECT_START",
-    "index.lock",
-  }) do
-    if ("\n" .. entries):find("\n" .. marker .. "\n", 1, true) then
-      return nil
-    end
-  end
-  -- Registration and checkout must both be the entries the user reviewed.
-  return cmd.output({ "/usr/bin/stat", "-f", "%d:%i:%B", root, gitdir })
+  return ("\n" .. out):find("\n" .. ref .. "\n", 1, true) ~= nil
 end
 
 return M

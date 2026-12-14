@@ -37,39 +37,32 @@ function M.local_context(ctx)
   return true
 end
 
-function M.reconcile(project, sessions, view)
-  if not sessions then
-    return nil, "Could not inspect Rex sessions."
+function M.cwd(ctx)
+  if ctx.session_id and ctx.block_id then
+    local result = rex.call(terminal .. ".process", {
+      session_id = ctx.session_id,
+      block_id = ctx.block_id,
+    })
+    local cwd = result and result.foreground and result.foreground.cwd
+    return path.absolute(cwd) and cwd or nil
   end
+end
+
+function M.view(project, sessions)
   if not project.session or not sessions[project.session] then
-    project.session = nil
-    project.windows = {}
-    return true
+    return { windows = {} }
   end
-  if not view or view.session_id ~= project.session then
-    return nil, "Could not inspect the project's Rex tabs."
-  end
-  local present = {}
+  local view = assert(rex.session.view({ session_id = project.session }))
+  local present, windows = {}, {}
   for _, window in ipairs(view.windows or {}) do
     present[window.window_id] = true
   end
   for checkout, window in pairs(project.windows) do
-    if not present[window] then
-      project.windows[checkout] = nil
+    if present[window.id] then
+      windows[checkout] = window
     end
   end
-  return true
-end
-
-function M.destination(project, checkout)
-  if not project.session then
-    return "new_session"
-  elseif not checkout then
-    return "session", project.session
-  elseif project.windows[checkout] then
-    return "window", project.session, project.windows[checkout]
-  end
-  return "new_window", project.session
+  return { session = project.session, active = view.active_window_id, windows = windows }
 end
 
 local function select(ctx, session, window)
@@ -104,133 +97,59 @@ local function rex_label(label)
   return label:sub(1, last) .. "..."
 end
 
--- checkout is nil for the Projects action: focus a live session as-is, or start
--- it at primary. A worktree action always names its desired first/active tab.
-function M.open(ctx, project, checkout, label)
+-- A nil row resumes the live project as-is.
+function M.open(ctx, project, row)
   local target = registry.update(function(state)
-    local saved = assert(state.projects[project.id], "The project was forgotten. Choose it again.")
-    assert(saved.primary == project.primary, "The project changed. Choose it again.")
-    local sessions = assert(M.sessions())
-    local view
-    if sessions[saved.session] then
-      view = assert(rex.session.view({ session_id = saved.session }))
+    local saved = state.projects[project.id]
+    if not saved then
+      saved = { id = project.id, primary = project.primary, recent = 0, windows = {} }
+      state.projects[project.id] = saved
     end
-    assert(M.reconcile(saved, sessions, view))
-    local kind, session, window = M.destination(saved, checkout)
-    if kind == "new_session" or kind == "new_window" then
-      local dir = checkout or saved.primary
+    assert(saved.primary == project.primary, "The project changed. Open it again.")
+    local view = M.view(saved, assert(M.sessions()))
+    saved.session, saved.windows = view.session, view.windows
+
+    -- Record the tab we're actually leaving, including native focus changes.
+    local current = view.session == ctx.session_id and view.active
+    for _, window in pairs(saved.windows) do
+      if window.id == current then
+        window.recent = registry.touch(state, saved)
+        break
+      end
+    end
+    local recent = registry.touch(state, saved)
+    if not row then
+      return { session = assert(saved.session, "The project session closed. Open it again.") }
+    end
+
+    local window = saved.windows[row.path]
+    if not window then
       local spec = {
-        layout = rex.layout.block({ flavor = terminal .. ".shell", options = { cwd = dir } }),
-        window_label = rex_label(label or path.display(path.name(dir))),
+        layout = rex.layout.block({ flavor = terminal .. ".shell", options = { cwd = row.path } }),
+        window_label = rex_label(path.display(row.branch or "Detached HEAD")),
       }
-      if kind == "new_session" then
+      if not saved.session then
         local created = assert(rex.call("session.create", {
-          label = rex_label(path.display(path.name(saved.primary))),
+          label = rex_label(path.display(path.name(project.primary))),
           initial_windows = { spec },
         }))
-        session = created.session_id
-        window = created.initial_windows[1].window_id
-        saved.session = session
+        saved.session = created.session_id
+        window = { id = created.initial_windows[1].window_id }
       else
-        spec.session_id = session
+        spec.session_id = saved.session
         spec.focus = false
-        window = assert(rex.session.new_window(spec)).window_id
+        window = { id = assert(rex.session.new_window(spec)).window_id }
       end
-      saved.windows[dir] = window
+      saved.windows[row.path] = window
     end
-    registry.touch(state, saved)
-    return { session = session, window = window }
+    window.recent = recent
+    return { session = saved.session, window = window.id }
   end)
 
   if target.window and target.session == ctx.session_id then
-    local focused, err = rex.session.focus_window({
-      session_id = target.session,
-      window_id = target.window,
-    })
-    if not focused then
-      return nil, err
-    end
+    assert(rex.session.focus_window({ session_id = target.session, window_id = target.window }))
   end
-  return select(ctx, target.session, target.window)
-end
-
-function M.project_view(project, sessions)
-  if project.session and sessions[project.session] then
-    return rex.session.view({ session_id = project.session })
-  end
-  return {}
-end
-
--- Use process cwd rather than OSC 7: a shell's last report may not describe
--- the foreground program. Inspect every local terminal, including detached
--- blocks and splits in ordinary tabs. A failed inspection is not "closed".
-function M.open_evidence(project)
-  local state = registry.read()
-  local saved = state.projects[project.id]
-  if not saved then
-    return nil, "The project was forgotten. Choose it again."
-  end
-  local managed, directories = {}, {}
-  local server = rex.call("server.status")
-  local sessions = M.sessions()
-  if not server or not server.host_id or not sessions then
-    return { managed = managed, directories = directories, complete = false }
-  end
-  local complete = true
-  for session in pairs(sessions) do
-    local view = rex.session.list_blocks({ session_id = session })
-    if not view then
-      complete = false
-    else
-      local windows = {}
-      for _, block in ipairs(view.blocks or {}) do
-        if block.window_id then
-          windows[block.window_id] = true
-        end
-        if not block.host_id or not block.creator_name then
-          complete = false
-        elseif block.host_id == server.host_id and block.creator_name == terminal then
-          local r =
-            rex.call(terminal .. ".process", { session_id = session, block_id = block.block_id })
-          if not r then
-            complete = false
-          elseif not r.last_exit then
-            local child, foreground = r.child, r.foreground
-            if not child or not foreground or (child.pid ~= foreground.pid and not r.ancestors) then
-              complete = false
-            end
-            local procs = { foreground, child }
-            for _, ancestor in ipairs(r.ancestors or {}) do
-              procs[#procs + 1] = ancestor
-            end
-            for _, proc in pairs(procs) do
-              -- On macOS Rex starts a privileged login wrapper whose cwd is
-              -- not readable. Inspect the shell and foreground program instead.
-              local login = child
-                and foreground
-                and proc.pid == child.pid
-                and proc.pid ~= foreground.pid
-                and proc.path == "/usr/bin/login"
-                and proc.user_id == 0
-              if path.absolute(proc.cwd) then
-                directories[#directories + 1] = proc.cwd
-              elseif not login then
-                complete = false
-              end
-            end
-          end
-        end
-      end
-      if session == saved.session then
-        for checkout, window in pairs(saved.windows) do
-          if windows[window] then
-            managed[checkout] = true
-          end
-        end
-      end
-    end
-  end
-  return { managed = managed, directories = directories, complete = complete }
+  assert(select(ctx, target.session, target.window))
 end
 
 return M

@@ -40,14 +40,20 @@ local function load(filename)
       message
     )
     for checkout, window in pairs(p.windows) do
-      assert(path.absolute(checkout) and type(window) == "string", message)
+      assert(
+        path.absolute(checkout)
+          and type(window) == "table"
+          and type(window.id) == "string"
+          and type(window.recent) == "number",
+        message
+      )
     end
   end
   return state
 end
 
 function M.read()
-  return load(path.join(location(), "worktrees.json"))
+  return load(path.join(location(), "worktrees-navigation.json"))
 end
 
 local function save(state, tmp, filename)
@@ -63,7 +69,7 @@ end
 -- execution may happen between reloading the latest registry and saving it.
 function M.update(change)
   local dir = location()
-  local filename = path.join(dir, "worktrees.json")
+  local filename = path.join(dir, "worktrees-navigation.json")
   assert(cmd.output({ "/bin/mkdir", "-p", dir }))
   local tmp =
     cmd.line(assert(cmd.output({ "/usr/bin/mktemp", path.join(dir, ".worktrees.XXXXXXXX") })))
@@ -86,6 +92,7 @@ function M.touch(state, project)
     recent = math.max(recent, p.recent)
   end
   project.recent = recent + 1
+  return project.recent
 end
 
 function M.sorted(state)

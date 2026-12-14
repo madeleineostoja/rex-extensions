@@ -9,11 +9,6 @@ function M.join(dir, leaf)
   return (dir:gsub("/$", "")) .. "/" .. leaf
 end
 
-function M.parent(dir)
-  local parent = dir:match("^(.+)/[^/]+$")
-  return parent or "/"
-end
-
 function M.name(dir)
   return dir:match("([^/]+)$") or dir
 end

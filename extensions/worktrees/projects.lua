@@ -1,4 +1,3 @@
-local cmd = require("worktrees.command")
 local git = require("worktrees.git")
 local navigation = require("worktrees.navigation")
 local path = require("worktrees.path")
@@ -6,156 +5,130 @@ local registry = require("worktrees.registry")
 local ui = require("worktrees.ui")
 local M = {}
 
-local function add()
-  local home = os.getenv("HOME") or "/"
-  local dir = path.resolve(home) or "/"
-  local hint = "Enter a path or browse folders"
+function M.label(project)
+  return path.display(path.name(project.primary))
+end
+
+local function from_path(ctx, input)
+  local home = os.getenv("HOME")
+  if input == "~" and home then
+    input = home
+  elseif input:sub(1, 2) == "~/" and home then
+    input = path.join(home, input:sub(3))
+  elseif not path.absolute(input) then
+    input = path.join(navigation.cwd(ctx) or home or "/", input)
+  end
+  local dir, err = path.resolve(input)
+  if not dir then
+    return nil, err
+  end
+  local project, problem = git.project(dir)
+  if not project then
+    return nil, problem
+  end
+  local saved = registry.read().projects[project.id]
+  return (saved and saved.primary == project.primary) and saved or project
+end
+
+local function open_path(ctx, input)
+  local hint = "Repository path"
   while true do
-    local items = {
-      { id = "use", title = "Register this folder", subtitle = path.short(dir), icon = "plus" },
-    }
-    if dir ~= "/" then
-      items[#items + 1] = { id = "up", title = "Parent folder", icon = "folder" }
-    end
-    local out = cmd.output(
-      { "/usr/bin/find", "-L", ".", "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-print0" },
-      dir
-    )
-    local dirs = {}
-    for entry in (out or ""):gmatch("./([^%z]+)%z") do
-      dirs[#dirs + 1] = entry
-    end
-    table.sort(dirs)
-    for _, entry in ipairs(dirs) do
-      if #items == 2000 then
-        break
-      end
-      items[#items + 1] = { id = "./" .. entry, title = path.display(entry), icon = "folder" }
-    end
-    local choice = ui.pick({
-      title = "Add Project · " .. path.short(dir),
-      placeholder = hint,
-      allow_other = true,
-      items = items,
-    })
-    if not choice then
-      return nil
-    end
-    if choice == "up" then
-      dir = path.parent(dir)
-    elseif type(choice) == "string" and choice ~= "use" then
-      dir = path.resolve(path.join(dir, choice)) or dir
-    else
-      local target = type(choice) == "table" and choice.text or dir
-      if target == "~" then
-        target = home
-      elseif target:sub(1, 2) == "~/" then
-        target = path.join(home, target:sub(3))
-      elseif not path.absolute(target) then
-        target = path.join(dir, target)
-      end
-      local resolved, err = path.resolve(target)
-      local project
-      if resolved then
-        project, err = git.project(resolved)
-      end
+    if input and input ~= "" then
+      local project, err = from_path(ctx, input)
       if project then
-        return registry.update(function(state)
-          local saved = state.projects[project.id]
-          if not saved then
-            saved = { id = project.id, primary = project.primary, recent = 0, windows = {} }
-            state.projects[saved.id] = saved
-          end
-          registry.touch(state, saved)
-          return saved
-        end)
+        return project
       end
-      hint = path.display(err or "Choose a local Git checkout")
+      hint = path.display(err or "Choose a local Git checkout.")
+    end
+    input = ui.input({ title = "Open Repository", placeholder = hint, value = input })
+    if input == nil then
+      return nil
     end
   end
 end
 
-local function rows(state, ctx, sessions)
-  local items = {}
-  for _, p in ipairs(registry.sorted(state)) do
+function M.pick(ctx, title)
+  local state = registry.read()
+  if not next(state.projects) then
+    return open_path(ctx)
+  end
+  local sessions = assert(navigation.sessions())
+  local items, names = {}, {}
+  local projects = registry.sorted(state)
+  for _, p in ipairs(projects) do
+    local name = M.label(p)
+    names[name] = (names[name] or 0) + 1
+  end
+  for _, p in ipairs(projects) do
+    local name = M.label(p)
     local detail
     if p.session and sessions[p.session] then
       detail = p.session == ctx.session_id and "Current" or "Open"
     end
     items[#items + 1] = {
       id = p.id,
-      title = path.display(path.name(p.primary)),
-      subtitle = path.short(p.primary),
+      title = name,
+      subtitle = names[name] > 1 and path.short(p.primary) or nil,
       detail = detail,
       icon = "folder",
     }
   end
-  return items
-end
-
-function M.label(project)
-  return path.display(path.name(project.primary))
-end
-
-local function forget(ctx, state, sessions)
-  local selected = ui.pick({ title = "Forget Project", items = rows(state, ctx, sessions) })
-  local p = selected and state.projects[selected]
-  if not p then
-    return
-  end
+  items[#items + 1] = { id = "open", title = "Open Repository…", icon = "plus" }
   local choice = ui.pick({
-    title = "Forget " .. M.label(p) .. "?",
-    items = {
-      { id = "back", title = "Cancel", subtitle = "No files or terminals will change" },
-      { id = "forget", title = "Forget Project", subtitle = path.display(p.primary) },
-    },
+    title = title,
+    placeholder = "Search or enter a repository path",
+    items = items,
+    allow_other = true,
   })
-  if choice == "forget" then
-    registry.update(function(current)
-      current.projects[selected] = nil
-    end)
+  if choice == "open" or type(choice) == "table" then
+    return open_path(ctx, type(choice) == "table" and choice.text or nil)
   end
+  return state.projects[choice]
 end
 
-function M.pick(ctx, title, manage)
-  local state = registry.read()
-  local sessions = assert(navigation.sessions())
-  local items = rows(state, ctx, sessions)
-  items[#items + 1] = { id = "add", title = "Add Project", icon = "plus" }
-  if manage and next(state.projects) then
-    items[#items + 1] = { id = "forget", title = "Forget Project" }
+function M.resolve(ctx, explicit)
+  if explicit then
+    return explicit
   end
-  local selected = ui.pick({ title = title, items = items })
-  if selected == "add" then
-    return add()
-  elseif selected == "forget" then
-    forget(ctx, state, sessions)
-  elseif selected then
-    return state.projects[selected]
-  end
-end
-
-function M.infer(ctx)
-  if not ctx.session_id then
-    return nil
-  end
-  local sessions = assert(navigation.sessions())
-  if sessions[ctx.session_id] then
+  if ctx.session_id then
     for _, p in pairs(registry.read().projects) do
       if p.session == ctx.session_id then
         return p
       end
     end
   end
+  local cwd = navigation.cwd(ctx)
+  return (cwd and git.project(cwd)) or M.pick(ctx, "Choose Project")
 end
 
 function M.run(ctx)
-  local p = M.pick(ctx, "Projects", true)
-  if p then
-    local verified, branch = git.verify(p)
-    assert(verified, branch)
-    assert(navigation.open(ctx, p, nil, branch and path.display(branch)))
+  local project = M.pick(ctx, "Projects")
+  if not project then
+    return
   end
+  if project.session and assert(navigation.sessions())[project.session] then
+    return navigation.open(ctx, project)
+  end
+  local rows, err = git.inventory(project)
+  if not rows then
+    local actual = git.project(project.primary)
+    -- A different repository at this path is not the saved project. Don't
+    -- discard recents on ambiguous errors (e.g. an unmounted volume).
+    if actual and actual.id ~= project.id then
+      registry.update(function(state)
+        local saved = state.projects[project.id]
+        if saved and saved.session == project.session then
+          state.projects[project.id] = nil
+        end
+      end)
+    end
+    return ui.notice("Cannot Open " .. M.label(project), {
+      err,
+      "If the repository moved, use Open Repository to open its new path.",
+    })
+  end
+  assert(git.checkout(project, rows[1]))
+  navigation.open(ctx, project, rows[1])
 end
 
 return M
