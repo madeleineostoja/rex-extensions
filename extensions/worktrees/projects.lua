@@ -40,7 +40,7 @@ local function open_path(ctx, input)
       end
       hint = path.display(err or "Choose a local Git checkout.")
     end
-    input = ui.input({ title = "Open Repository", placeholder = hint, value = input })
+    input = ui.input({ title = "Local Repository Path", placeholder = hint, value = input })
     if input == nil then
       return nil
     end
@@ -73,7 +73,7 @@ function M.pick(ctx, title)
       icon = "folder",
     }
   end
-  items[#items + 1] = { id = "open", title = "Open Repository…", icon = "plus" }
+  items[#items + 1] = { id = "open", title = "Open…", icon = "plus" }
   local choice = ui.pick({
     title = title,
     placeholder = "Search or enter a repository path",
@@ -98,11 +98,11 @@ function M.resolve(ctx, explicit)
     end
   end
   local cwd = navigation.cwd(ctx)
-  return (cwd and git.project(cwd)) or M.pick(ctx, "Choose Project")
+  return (cwd and git.project(cwd)) or M.pick(ctx, "Choose Repository")
 end
 
 function M.run(ctx)
-  local project = M.pick(ctx, "Projects")
+  local project = M.pick(ctx, "Repositories")
   if not project then
     return
   end
@@ -124,7 +124,7 @@ function M.run(ctx)
     end
     return ui.notice("Cannot Open " .. M.label(project), {
       err,
-      "If the repository moved, use Open Repository to open its new path.",
+      "If the repository moved, choose Open… and enter the new path.",
     })
   end
   assert(git.checkout(project, rows[1]))

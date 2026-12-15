@@ -105,21 +105,13 @@ function M.open(ctx, project, row)
       saved = { id = project.id, primary = project.primary, recent = 0, windows = {} }
       state.projects[project.id] = saved
     end
-    assert(saved.primary == project.primary, "The project changed. Open it again.")
+    assert(saved.primary == project.primary, "The repository changed. Open it again.")
     local view = M.view(saved, assert(M.sessions()))
     saved.session, saved.windows = view.session, view.windows
 
-    -- Record the tab we're actually leaving, including native focus changes.
-    local current = view.session == ctx.session_id and view.active
-    for _, window in pairs(saved.windows) do
-      if window.id == current then
-        window.recent = registry.touch(state, saved)
-        break
-      end
-    end
-    local recent = registry.touch(state, saved)
+    registry.touch(state, saved)
     if not row then
-      return { session = assert(saved.session, "The project session closed. Open it again.") }
+      return { session = assert(saved.session, "The repository session closed. Open it again.") }
     end
 
     local window = saved.windows[row.path]
@@ -142,7 +134,6 @@ function M.open(ctx, project, row)
       end
       saved.windows[row.path] = window
     end
-    window.recent = recent
     return { session = saved.session, window = window.id }
   end)
 

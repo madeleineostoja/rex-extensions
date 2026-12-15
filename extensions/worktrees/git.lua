@@ -73,7 +73,7 @@ function M.inventory(project)
   end
   local primary = not rows[1].bare and path.resolve(rows[1].path)
   if primary ~= project.primary or git_path(project.primary, "--git-common-dir") ~= project.id then
-    return nil, "Repository changed. Use Projects to open it again."
+    return nil, "Repository changed. Use Repositories to open it again."
   end
   rows[1].path = primary
   return rows

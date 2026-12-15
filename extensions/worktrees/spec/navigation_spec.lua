@@ -98,7 +98,7 @@ describe("worktree navigation", function()
     assert.is_nil(navigation.view(project, {}).session)
   end)
 
-  it("uses the latest other open checkout as the default instead of the current tab", function()
+  it("keeps Git order and marks live tabs regardless of saved history", function()
     local main, current, previous =
       { path = "/main" }, { path = "/current" }, { path = "/previous" }
     local view = {
@@ -109,14 +109,17 @@ describe("worktree navigation", function()
         ["/previous"] = { id = "previous", recent = 7 },
       },
     }
-    local ordered = worktrees.order(
+    local ordered = worktrees.entries(
       { main, current, previous, { path = "/gone", prunable = true } },
       view,
       "repo"
     )
-    assert.equals(previous, ordered[1].row)
+    assert.equals(main, ordered[1].row)
+    assert.is_false(ordered[1].open)
     assert.equals(current, ordered[2].row)
-    assert.equals(main, ordered[3].row)
+    assert.is_true(ordered[2].current)
+    assert.equals(previous, ordered[3].row)
+    assert.is_true(ordered[3].open)
     assert.equals(3, #ordered)
   end)
 end)

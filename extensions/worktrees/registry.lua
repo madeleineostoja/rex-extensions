@@ -41,10 +41,7 @@ local function load(filename)
     )
     for checkout, window in pairs(p.windows) do
       assert(
-        path.absolute(checkout)
-          and type(window) == "table"
-          and type(window.id) == "string"
-          and type(window.recent) == "number",
+        path.absolute(checkout) and type(window) == "table" and type(window.id) == "string",
         message
       )
     end
@@ -92,7 +89,6 @@ function M.touch(state, project)
     recent = math.max(recent, p.recent)
   end
   project.recent = recent + 1
-  return project.recent
 end
 
 function M.sorted(state)

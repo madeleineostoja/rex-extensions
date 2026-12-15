@@ -17,30 +17,20 @@ function M.matches(rows, name)
   return matches
 end
 
-function M.order(rows, view, current_session)
-  local ranked = {}
+function M.entries(rows, view, current_session)
+  local entries = {}
   for _, row in ipairs(rows) do
     if not row.prunable and not row.bare then
       local window = view.windows[row.path]
       local current = window ~= nil and current_session == view.session and window.id == view.active
-      ranked[#ranked + 1] = {
+      entries[#entries + 1] = {
         row = row,
         current = current,
         open = window ~= nil,
-        recent = not current and window and window.recent or -1,
-        order = #ranked,
       }
     end
   end
-  table.sort(ranked, function(a, b)
-    if a.recent ~= b.recent then
-      return a.recent > b.recent
-    elseif a.current ~= b.current then
-      return a.current == true
-    end
-    return a.order < b.order
-  end)
-  return ranked
+  return entries
 end
 
 local function open(ctx, project, row)
@@ -102,11 +92,7 @@ function M.intent(project, rows, name)
   return exists and "checkout" or "create"
 end
 
-function M.new(ctx, project, name)
-  local title = "New Worktree · " .. projects.label(project)
-  if name == nil then
-    name = ui.input({ title = title, placeholder = "Branch name", confirm = "Open Worktree" })
-  end
+local function open_branch(ctx, project, name)
   while name ~= nil do
     local kind, matches = M.intent(project, assert(git.inventory(project)), name)
     if kind == "open" then
@@ -127,54 +113,36 @@ function M.new(ctx, project, name)
   end
 end
 
-function M.run(ctx, project, cleanup, remove)
-  while project do
-    local rows = assert(git.inventory(project))
-    local saved = registry.read().projects[project.id] or project
-    local view = navigation.view(saved, assert(navigation.sessions()))
-    local ranked = M.order(rows, view, ctx.session_id)
-    local items, names, has_current = {}, {}, false
-    for _, entry in ipairs(ranked) do
-      local name = path.display(entry.row.branch or "Detached HEAD")
-      names[name] = (names[name] or 0) + 1
-      has_current = has_current or entry.current
-    end
-    for i, entry in ipairs(ranked) do
-      local name = path.display(entry.row.branch or "Detached HEAD")
-      items[i] = {
-        id = tostring(i),
-        title = name,
-        subtitle = names[name] > 1 and path.short(entry.row.path) or nil,
-        detail = entry.current and "Current"
-          or (entry.open and (has_current and i == 1 and "Previous" or "Open") or nil),
-        icon = "branch",
-      }
-    end
-    items[#items + 1] = { id = "new", title = "New Worktree…", icon = "plus" }
-    items[#items + 1] = { id = "cleanup", title = "Clean Up…" }
-    items[#items + 1] = { id = "remove", title = "Remove Worktrees…" }
-    items[#items + 1] = { id = "other", title = "Other Projects…" }
-    local choice = ui.pick({
-      title = "Worktrees · " .. projects.label(project),
-      placeholder = "Search or enter a branch name",
-      allow_other = true,
-      items = items,
-    })
-    if choice == "other" then
-      project = projects.pick(ctx, "Other Projects") or project
-    elseif choice == "new" then
-      return M.new(ctx, project)
-    elseif choice == "cleanup" then
-      return cleanup(ctx, project)
-    elseif choice == "remove" then
-      return remove(ctx, project)
-    elseif type(choice) == "table" then
-      return M.new(ctx, project, choice.text)
-    elseif choice then
-      return open(ctx, project, ranked[tonumber(choice)].row)
-    else
-      return
-    end
+function M.run(ctx, project)
+  local rows = assert(git.inventory(project))
+  local saved = registry.read().projects[project.id] or project
+  local view = navigation.view(saved, assert(navigation.sessions()))
+  local entries = M.entries(rows, view, ctx.session_id)
+  local items, names = {}, {}
+  for _, entry in ipairs(entries) do
+    local name = path.display(entry.row.branch or "Detached HEAD")
+    names[name] = (names[name] or 0) + 1
+  end
+  for i, entry in ipairs(entries) do
+    local name = path.display(entry.row.branch or "Detached HEAD")
+    items[i] = {
+      id = tostring(i),
+      title = name,
+      subtitle = names[name] > 1 and path.short(entry.row.path) or nil,
+      detail = entry.current and "Current" or (entry.open and "Open" or nil),
+      icon = "branch",
+    }
+  end
+  local choice = ui.pick({
+    title = "Worktrees · " .. projects.label(project),
+    placeholder = "Search or enter a branch name",
+    allow_other = true,
+    items = items,
+  })
+  if type(choice) == "table" then
+    return open_branch(ctx, project, choice.text)
+  elseif choice then
+    return open(ctx, project, entries[tonumber(choice)].row)
   end
 end
 

@@ -9,7 +9,7 @@ local function action(name, title, run)
   rex.action({
     name = name,
     title = title,
-    category = "Projects",
+    category = "Repositories",
     run = function(ctx)
       assert(navigation.local_context(ctx))
       return run(ctx)
@@ -28,15 +28,8 @@ end
 
 function M.setup(options)
   wt.configure(options and options.wt)
-  action("projects", "Projects", projects.run)
-  action(
-    "worktrees",
-    "Worktrees",
-    in_project(function(ctx, project)
-      return worktrees.run(ctx, project, removal.cleanup, removal.remove)
-    end)
-  )
-  action("new_worktree", "New Worktree", in_project(worktrees.new))
+  action("repositories", "Repositories", projects.run)
+  action("worktrees", "Worktrees", in_project(worktrees.run))
   action("cleanup_worktrees", "Clean Up Worktrees", in_project(removal.cleanup))
   action("remove_worktrees", "Remove Worktrees", in_project(removal.remove))
 end
