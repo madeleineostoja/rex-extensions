@@ -1,54 +1,40 @@
 # Rex Extensions
 
-Two independent Lua extensions for [Rex](https://www.superlogical.com/rex/) on macOS.
+Two independent Lua extensions for [Rex](https://www.superlogical.com/rex/) on macOS. Install either or both.
 
-[Add to Chat](#add-to-chat) · [Worktrees](#worktrees) · [Install](#install)
-
-## Add to Chat
-
-Insert a Markdown quote from the clipboard into your chat draft. Write your reply in the chat input and send it when you’re ready.
-
-[Set up and use Add to Chat →](extensions/add-to-chat/README.md#install)
-
-## Worktrees
-
-Open **Worktrees** from a Git checkout to switch tasks or start a new one. Each repository opens as a Rex session, with one tab per checkout. Use **Clean Up** to preview and run Worktrunk’s cleanup.
-
-[Set up and use Worktrees →](extensions/worktrees/README.md#install)
+- [**Add to Chat**](extensions/add-to-chat/README.md) quotes copied text in your chat draft. Reply to several passages before sending one message.
+- [**Worktrees**](extensions/worktrees/README.md) opens each Git worktree in a separate tab. Switch branches without disturbing a running build or dev server in another checkout.
 
 ## Install
 
-Both extensions run on the local Rex server without extra Lua packages.
+Both extensions run on the local Rex server and need no extra Lua packages. Add to Chat uses the macOS clipboard via `pbpaste`. Worktrees requires Git and [Worktrunk](https://worktrunk.dev/) (`wt`) on the server’s `PATH`. You can also [set the path to `wt`](extensions/worktrees/README.md#install) explicitly.
 
-- **Add to Chat** uses `pbpaste`, built into macOS.
-- **Worktrees** needs `git` on the server’s `PATH` and [Worktrunk](https://worktrunk.dev/) (`wt`) either on that `PATH` or [configured by absolute path](extensions/worktrees/README.md#install).
+1. From the repository root, copy the folders you want next to your Rex `init.lua`. For the default location:
 
-From the repository root, copy either or both folders next to your Rex `init.lua`. For the default location:
+   ```sh
+   mkdir -p ~/.config/rex
+   cp -R extensions/add-to-chat ~/.config/rex/
+   cp -R extensions/worktrees ~/.config/rex/
+   ```
 
-```sh
-mkdir -p ~/.config/rex
-cp -R extensions/add-to-chat ~/.config/rex/
-cp -R extensions/worktrees ~/.config/rex/
-```
+2. Add one line per installed extension to `~/.config/rex/init.lua`:
 
-Add the matching lines to `~/.config/rex/init.lua`:
+   ```lua
+   require("add-to-chat").setup()
+   require("worktrees").setup()
+   ```
 
-```lua
-require("add-to-chat").setup()
-require("worktrees").setup()
-```
+3. Check the config and reload it if the check passes:
 
-Check and reload the config:
+   ```sh
+   rex config check && rex config reload
+   ```
 
-```sh
-rex config check && rex config reload
-```
-
-In the Rex command palette, try [**Add to Chat**](extensions/add-to-chat/README.md#quote-a-passage) on a passage you’ve copied, or open [**Worktrees**](extensions/worktrees/README.md#switch-or-create) from a Git checkout.
+Open the Rex command palette to try the extensions. Choose **Add to Chat** with [a passage on the clipboard](extensions/add-to-chat/README.md#quote-a-passage), or choose **Worktrees** from [a terminal in a Git checkout](extensions/worktrees/README.md#switch-or-create).
 
 ## Development
 
-Install [mise](https://mise.jdx.dev/), then run:
+Install [mise](https://mise.jdx.dev/), then run from the repository root:
 
 ```sh
 mise install
@@ -56,6 +42,6 @@ mise run setup
 mise run check
 ```
 
-The checks cover formatting, linting and tests. Use `mise run format` to apply formatting.
+`mise run check` checks formatting, runs Luacheck and runs the Busted tests. Use `mise run format` to apply formatting.
 
 [MIT licence](LICENSE)

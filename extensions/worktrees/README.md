@@ -1,51 +1,62 @@
 # Worktrees for Rex
 
-Open **Worktrees** from a terminal in a Git repository. Pick a checkout to open it, or enter a branch name to start a new task. You don't need to add the repository first.
-
-```text
-storefront             Rex session
-├── main               Tab · dev server
-├── fix/login          Tab · bug fix
-└── feat/search        Tab · feature work
-```
-
-Each repository you open through the extension has a Rex session, and each checkout gets a tab. You can still open ordinary tabs and splits, or use Rex sessions for unrelated work.
+Keep a dev server running on one branch while you fix a bug on another. **Worktrees** opens each Git checkout in its own tab and groups the tabs for a repository in one Rex session. You can open existing worktrees or create one without registering the repository first.
 
 ## Install
 
-Use a local [Rex](https://www.superlogical.com/rex/) server on macOS with `git` and [Worktrunk](https://worktrunk.dev/) (`wt`). Targets Rex API revision 37 and Worktrunk 0.83.0. No extra Lua packages are needed.
+Use a local [Rex](https://www.superlogical.com/rex/) session on macOS. The extension targets Rex API revision 37 and [Worktrunk](https://worktrunk.dev/) 0.83.0.
 
-Copy `worktrees/` next to your Rex `init.lua` (normally `~/.config/rex/init.lua`). Add:
+[Copy the extension and load it in Rex](../../README.md#install). The command palette works without shortcuts. To add shortcuts, include the bindings after setup in `init.lua`:
 
 ```lua
 require("worktrees").setup()
-
 rex.bind("alt+cmd+o", "worktrees")
 rex.bind("alt+cmd+p", "projects")
 ```
 
-If the Rex server can't find `wt` on its `PATH`, pass an absolute path to `setup`, for example `setup({ wt = os.getenv("HOME") .. "/.nix-profile/bin/wt" })`. Then run `rex config check && rex config reload`.
+The Rex server must be able to find `git` on its `PATH`. If it can’t find `wt`, replace the setup line with one that specifies the absolute path to your installation:
+
+```lua
+require("worktrees").setup({ wt = os.getenv("HOME") .. "/.nix-profile/bin/wt" })
+```
 
 ## Switch or create
 
-- **Worktrees** lists checkouts in the current repository, including those created outside Rex. An open tab is reused. If you have two open worktrees, the previous one comes first: press the shortcut and Enter to switch back. The extension tracks switches it performs, not all native Rex navigation.
-- **New Worktree** goes directly to the name prompt. You can also submit a branch name from **Worktrees**. If the branch already has a checkout, Rex opens it. Otherwise Worktrunk checks it out or creates a new branch from its default base. For a different base, use `wt switch` in a terminal.
-- **Other Projects…** changes which repository you're browsing without switching sessions. Only opening a checkout changes focus.
-- **Projects** opens a recent repository or accepts a path via **Open Repository…**. It resumes a live session as you left it, or opens its primary checkout if the session closed. Opening a checkout in **Worktrees** can start the session with just that tab.
+From a terminal in a Git checkout, choose **Worktrees** in the command palette or press **⌥⌘O** with the binding above.
 
-Inside a project session, the Worktrees actions use that repository even if a new shell starts in your home directory. Outside a project session they use the focused terminal's repository, or ask which repository to use. Closing a tab does not remove a checkout. Closing a session does not remove it from Projects.
+- **Switch checkouts:** Select a worktree, including one created outside Rex. If the extension already has a tab for it, Rex focuses that tab.
+- **Start a task:** Enter a branch name such as `fix/login`, or choose **New Worktree** directly from the command palette. If the branch has a checkout, Rex opens it. Otherwise Worktrunk checks out the existing branch or creates a new branch from its default base. To choose another base, use `wt switch` in a terminal.
+- **Switch back:** Open **Worktrees** again and press Enter when **Previous** is first. This history tracks switches made through the extension, not ordinary Rex tab changes.
+
+Closing a tab leaves the checkout on disk. To delete it, use [Remove Worktrees](#clean-up-finished-work).
+
+## Switch repositories
+
+Choose **Projects** (**⌥⌘P**) to resume a recent project or **Open Repository…** to enter a path. If you closed the project session, Rex opens the repository’s primary checkout. Closing a session doesn’t remove the project from the list.
+
+To browse another repository without switching sessions, choose **Other Projects…** in **Worktrees**. Rex changes focus only when you open a checkout. This lets you start a session on a specific branch instead of the primary checkout.
+
+**Which repository will a command use?** In a project session, commands use that project even if your shell is in another directory. Elsewhere, they use the focused terminal’s repository or ask you to choose one.
 
 ## Clean up finished work
 
-> **Ignored files can be lost.** Worktrunk can remove a checkout that's open in Rex. Tabs stay open and programs may be left running in a deleted directory. Save your work and move files you need before removing a checkout.
+> **Ignored files can be deleted.** Save your work, move files you need and stop running processes first. Removing a checkout leaves its tabs open and can leave programs running in a deleted directory.
 
-- **Clean Up…** previews Worktrunk's expected cleanup of integrated worktrees and local branches, including branches without checkouts. You can't change the cleanup set here. Choose **Clean Up** to run Worktrunk's normal prune. It checks eligibility again, so what it removes can differ from the preview.
-- **Remove Worktrees…** lets you select specific linked checkouts and choose **Remove Selected**. Worktrunk can remove a clean checkout with unmerged commits and keep its branch. Worktrunk decides whether to delete the local branch.
+Choose the command that matches what you want to remove:
 
-These actions use Worktrunk's normal protections and hook approval rules. They do not force removal, kill processes, or delete remote branches. Git status cannot see every change, including files hidden by `assume-unchanged` or `skip-worktree`. An **Open** label means the extension found its own live tab for the checkout; it doesn't check other terminals or apps.
+| Command palette | In Worktrees | What happens |
+| --- | --- | --- |
+| **Clean Up Worktrees** | **Clean Up…** | Preview Worktrunk’s cleanup of integrated worktrees and local branches, including branches without checkouts. Choose **Clean Up** to run it. |
+| **Remove Worktrees** | **Remove Worktrees…** | Select specific linked checkouts, then choose **Remove Selected**. Worktrunk can remove a clean checkout with unmerged commits and keep its branch. |
+
+The cleanup preview is read-only. Worktrunk checks eligibility again when you confirm, so the final list can differ. For both commands, Worktrunk decides which local branches to delete. Neither command forces removal, bypasses hook approval or deletes remote branches.
+
+An **Open** label means the extension found a tab it opened. It doesn’t check other terminals or apps. Git status can also miss changes to files marked `assume-unchanged` or `skip-worktree`.
 
 ## Troubleshooting
 
-- **Creation failed:** Check Worktrees before retrying. Worktrunk may have created the checkout before a hook or Rex operation failed. If approval is required, review the hook in an interactive Worktrunk terminal.
-- **Repository moved:** Use **Open Repository…** with its new path. The extension does not silently redirect a saved repository to whatever is now at its old path.
-- **Worktree opens twice:** Worktrees reuses tabs it remembers opening. It doesn't adopt unrelated sessions or ordinary terminals. Recents and Rex IDs are stored in `$XDG_STATE_HOME/rex-extensions/worktrees-navigation.json` (default `~/.local/state/rex-extensions/worktrees-navigation.json`). Old registry entries are not imported.
+- **Creation failed:** Check **Worktrees** before retrying. A hook or Rex operation can fail after Worktrunk creates the checkout. If a hook needs approval, review it in an interactive Worktrunk session.
+- **Repository moved:** Choose **Projects → Open Repository…** and enter the new path. The extension won’t redirect a saved project to a different repository at the old path.
+- **Worktree opened twice:** The extension reuses only tabs it remembers opening. It doesn’t adopt ordinary terminals or unrelated Rex sessions.
+
+Recent projects and Rex IDs live in `$XDG_STATE_HOME/rex-extensions/worktrees-navigation.json`, defaulting to `~/.local/state/rex-extensions/worktrees-navigation.json`. The extension doesn’t import entries from the old registry.
