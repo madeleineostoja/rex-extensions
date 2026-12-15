@@ -1,9 +1,9 @@
 local quote = require("add-to-chat.quote")
 
 describe("quote formatting", function()
-  it("quotes pasted lines without leading padding and leaves a blank line for the reply", function()
+  it("starts the quote on a new line and leaves a blank line for the reply", function()
     assert.equals(
-      "> café\n> \n>     indented 🌿  \n\n",
+      "\n> café\n> \n>     indented 🌿  \n\n",
       quote.format("café\r\n\r\n    indented 🌿  \r\n")
     )
   end)

@@ -32,7 +32,7 @@ function M.format(quote)
   -- A final newline terminates the selected line; it does not add another one.
   text = text:gsub("\n$", "")
   -- A blank line keeps the reply from continuing the Markdown quote.
-  return "> " .. text:gsub("\n", "\n> ") .. "\n\n"
+  return "\n> " .. text:gsub("\n", "\n> ") .. "\n\n"
 end
 
 return M
