@@ -6,20 +6,15 @@ Quote text from an agent’s reply or another app without leaving your chat draf
 
 Use a local [Rex](https://www.superlogical.com/rex/) session on macOS. The extension uses the built-in `pbpaste` command and was tested with Rex API revision 37.
 
-[Copy the extension and load it in Rex](../../README.md#install). For a keyboard shortcut, add the optional binding after setup in `init.lua`:
+[Copy the extension and load it in Rex](../../README.md#install).
 
-```lua
-require("add-to-chat").setup()
-rex.bind("cmd+shift+a", "add_to_chat")
-```
-
-If you’re switching from Annotate, replace its setup and binding with the lines above. After Rex reloads successfully, you can remove the old `annotate/` folder.
+If you’re switching from Annotate, replace its setup call with `require("add-to-chat").setup()`. After Rex reloads successfully, you can remove the old `annotate/` folder.
 
 ## Quote a passage
 
 1. Copy the text you want to quote. In Rex, selecting text is enough if **Copy on selection** is on.
 2. Focus the terminal where the agent is waiting for input. Place the cursor where you want the quote. The quote starts on the next line.
-3. Choose **Add to Chat** from the command palette, or press **⌘⇧A** if you added the shortcut.
+3. Choose **Add to Chat** from the command palette.
 4. Type your reply below the quote. Repeat for other passages, then send the draft as usual.
 
 For example, copy the first sentence below, run **Add to Chat**, then type the question:
