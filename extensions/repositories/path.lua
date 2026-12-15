@@ -1,4 +1,4 @@
-local cmd = require("worktrees.command")
+local cmd = require("repositories.command")
 local M = {}
 
 function M.absolute(path)

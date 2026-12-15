@@ -1,8 +1,9 @@
-local navigation = require("worktrees.navigation")
-local projects = require("worktrees.projects")
-local removal = require("worktrees.removal")
-local worktrees = require("worktrees.worktrees")
-local wt = require("worktrees.worktrunk")
+local discovery = require("repositories.discovery")
+local navigation = require("repositories.navigation")
+local projects = require("repositories.projects")
+local removal = require("repositories.removal")
+local worktrees = require("repositories.worktrees")
+local wt = require("repositories.worktrunk")
 local M = {}
 
 local function action(name, title, run)
@@ -27,6 +28,7 @@ local function in_project(run)
 end
 
 function M.setup(options)
+  discovery.configure(options and options.roots)
   wt.configure(options and options.wt)
   action("repositories", "Repositories", projects.run)
   action("worktrees", "Worktrees", in_project(worktrees.run))

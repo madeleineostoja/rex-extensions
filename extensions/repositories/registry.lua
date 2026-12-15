@@ -1,15 +1,27 @@
-local cmd = require("worktrees.command")
-local path = require("worktrees.path")
+local cmd = require("repositories.command")
+local path = require("repositories.path")
 local M = {}
 
 local function location()
   local dir = os.getenv("XDG_STATE_HOME")
   if not path.absolute(dir) then
     local home = os.getenv("HOME")
-    assert(path.absolute(home), "Cannot locate the Worktrees state directory: HOME is missing.")
+    assert(path.absolute(home), "Cannot locate the Repositories state directory: HOME is missing.")
     dir = path.join(home, ".local/state")
   end
   return path.join(dir, "rex-extensions")
+end
+
+local function path_list(values)
+  if type(values) ~= "table" then
+    return false
+  end
+  for i, value in pairs(values) do
+    if type(i) ~= "number" or i < 1 or i > #values or i % 1 ~= 0 or not path.absolute(value) then
+      return false
+    end
+  end
+  return true
 end
 
 local function load(filename)
@@ -23,10 +35,17 @@ local function load(filename)
   local data, read_err = f:read("*a")
   f:close()
   local state = data and rex.json.decode(data)
-  local message = "Unreadable Worktrees registry: " .. filename .. ". It has not been overwritten."
+  local message = "Unreadable Repositories registry: "
+    .. filename
+    .. ". It has not been overwritten."
   assert(
     type(state) == "table" and state.version == 1 and type(state.projects) == "table",
     read_err or message
+  )
+  local found = state.discovery
+  assert(
+    found == nil or (type(found) == "table" and path_list(found.roots) and path_list(found.paths)),
+    message
   )
   for id, p in pairs(state.projects) do
     assert(
@@ -89,20 +108,6 @@ function M.touch(state, project)
     recent = math.max(recent, p.recent)
   end
   project.recent = recent + 1
-end
-
-function M.sorted(state)
-  local projects = {}
-  for _, p in pairs(state.projects) do
-    projects[#projects + 1] = p
-  end
-  table.sort(projects, function(a, b)
-    if a.recent == b.recent then
-      return a.primary < b.primary
-    end
-    return a.recent > b.recent
-  end)
-  return projects
 end
 
 return M

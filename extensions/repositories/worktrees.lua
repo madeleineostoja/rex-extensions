@@ -1,10 +1,11 @@
-local git = require("worktrees.git")
-local navigation = require("worktrees.navigation")
-local path = require("worktrees.path")
-local projects = require("worktrees.projects")
-local registry = require("worktrees.registry")
-local ui = require("worktrees.ui")
-local wt = require("worktrees.worktrunk")
+local git = require("repositories.git")
+local navigation = require("repositories.navigation")
+local path = require("repositories.path")
+local projects = require("repositories.projects")
+local pull_requests = require("repositories.pull_requests")
+local registry = require("repositories.registry")
+local ui = require("repositories.ui")
+local wt = require("repositories.worktrunk")
 local M = {}
 
 function M.matches(rows, name)
@@ -52,8 +53,8 @@ local function choose_checkout(project, matches)
   return choice and matches[tonumber(choice)]
 end
 
-local function switch(ctx, project, name, create)
-  local result, err = wt.switch(project.primary, name, create)
+local function switch(ctx, project, target, create)
+  local result, err = wt.switch(project.primary, target, create)
   if not result then
     return ui.notice("Could Not Open Worktree", {
       err,
@@ -63,7 +64,7 @@ local function switch(ctx, project, name, create)
   if not err then
     local resolved, resolve_err = path.resolve(result.path)
     if resolved then
-      local ok, open_err = pcall(open, ctx, project, { path = resolved, branch = name })
+      local ok, open_err = pcall(open, ctx, project, { path = resolved, branch = result.branch })
       if ok then
         return
       end
@@ -94,7 +95,11 @@ end
 
 local function open_branch(ctx, project, name)
   while name ~= nil do
-    local kind, matches = M.intent(project, assert(git.inventory(project)), name)
+    local rows = assert(git.inventory(project))
+    if wt.is_pr_reference(name) then
+      return switch(ctx, project, name, false)
+    end
+    local kind, matches = M.intent(project, rows, name)
     if kind == "open" then
       local row = choose_checkout(project, matches)
       if row then
@@ -133,16 +138,26 @@ function M.run(ctx, project)
       icon = "branch",
     }
   end
-  local choice = ui.pick({
-    title = "Worktrees · " .. projects.label(project),
-    placeholder = "Search or enter a branch name",
-    allow_other = true,
-    items = items,
-  })
-  if type(choice) == "table" then
-    return open_branch(ctx, project, choice.text)
-  elseif choice then
-    return open(ctx, project, entries[tonumber(choice)].row)
+  items[#items + 1] = { id = "prs", title = "Pull Requests…" }
+  while true do
+    local choice = ui.pick({
+      title = "Worktrees · " .. projects.label(project),
+      placeholder = "Search or enter a branch or PR URL",
+      allow_other = true,
+      items = items,
+    })
+    if choice == "prs" then
+      local ref = pull_requests.pick(project)
+      if ref then
+        return open_branch(ctx, project, ref)
+      end
+    elseif type(choice) == "table" then
+      return open_branch(ctx, project, choice.text)
+    elseif choice then
+      return open(ctx, project, entries[tonumber(choice)].row)
+    else
+      return
+    end
   end
 end
 

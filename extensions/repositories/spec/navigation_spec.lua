@@ -1,10 +1,10 @@
-local git = require("worktrees.git")
-local navigation = require("worktrees.navigation")
-local path = require("worktrees.path")
-local projects = require("worktrees.projects")
-local registry = require("worktrees.registry")
-local ui = require("worktrees.ui")
-local worktrees = require("worktrees.worktrees")
+local discovery = require("repositories.discovery")
+local git = require("repositories.git")
+local navigation = require("repositories.navigation")
+local projects = require("repositories.projects")
+local registry = require("repositories.registry")
+local ui = require("repositories.ui")
+local worktrees = require("repositories.worktrees")
 
 describe("repository context", function()
   local project = { id = "/repo/.git", primary = "/repo", session = "session" }
@@ -50,20 +50,40 @@ describe("repository context", function()
 end)
 
 describe("opening a repository", function()
-  it("resumes a live project as-is even when opened by path", function()
-    local project = { id = "/repo/.git", primary = "/repo", session = "session" }
-    local pick = stub(ui, "pick", { text = project.primary })
-    local resolve = stub(path, "resolve", project.primary)
+  it("refreshes the inventory and resumes a live repository session as-is", function()
+    local project = { id = "/repo/.git", primary = "/repo", session = "session", recent = 1 }
+    local pick = stub(ui, "pick")
     local discover = stub(git, "project", { id = project.id, primary = project.primary })
-    local read = stub(registry, "read", { projects = { [project.id] = project } })
+    local state = { projects = { [project.id] = project }, discovery = { paths = {} } }
+    local inventory = stub(discovery, "inventory").invokes(function(force)
+      if force then
+        state.discovery.paths = { "/alpha", project.primary }
+      end
+      return state
+    end)
+    local read = stub(registry, "read", state)
+    pick.invokes(function(spec)
+      assert.is_nil(spec.allow_other)
+      if #spec.items == 1 then
+        assert.equals("refresh", spec.items[1].id)
+        return "refresh"
+      end
+      assert.equals(project.primary, spec.items[1].id)
+      assert.equals("Open", spec.items[1].detail)
+      assert.equals("/alpha", spec.items[2].id)
+      return project.primary
+    end)
     local sessions = stub(navigation, "sessions", { session = {} })
     local open = stub(navigation, "open")
     local ctx = { session_id = "outside" }
     local ok, err = pcall(function()
       projects.run(ctx)
       assert.stub(open).was_called_with(ctx, project)
+      assert.stub(inventory).was_called_with(false)
+      assert.stub(inventory).was_called_with(true)
+      assert.stub(discover).was_called(1)
     end)
-    for _, s in ipairs({ pick, resolve, discover, read, sessions, open }) do
+    for _, s in ipairs({ pick, discover, inventory, read, sessions, open }) do
       s:revert()
     end
     assert.is_true(ok, err)

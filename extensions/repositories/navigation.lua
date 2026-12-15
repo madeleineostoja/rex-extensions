@@ -1,5 +1,5 @@
-local path = require("worktrees.path")
-local registry = require("worktrees.registry")
+local path = require("repositories.path")
+local registry = require("repositories.registry")
 local M = {}
 
 local terminal = "com.superlogical.terminal"
@@ -18,7 +18,7 @@ end
 
 function M.local_context(ctx)
   if ctx.server ~= nil then
-    return nil, "Worktrees runs on the local Rex server, not " .. tostring(ctx.server) .. "."
+    return nil, "Repositories runs on the local Rex server, not " .. tostring(ctx.server) .. "."
   end
   if ctx.session_id and ctx.block_id then
     local server, err = rex.call("server.status")

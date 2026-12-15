@@ -1,4 +1,4 @@
-local path = require("worktrees.path")
+local path = require("repositories.path")
 local M = {}
 
 local function answer(value, why, detail)

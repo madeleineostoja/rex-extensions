@@ -3,25 +3,25 @@
 Two independent Lua extensions for [Rex](https://www.superlogical.com/rex/) on macOS. Install either or both.
 
 - [**Add to Chat**](extensions/add-to-chat/README.md) quotes copied text in your chat draft. Reply to several passages before sending one message.
-- [**Worktrees**](extensions/worktrees/README.md) opens each Git worktree in a separate tab. Switch branches without disturbing a running build or dev server in another checkout.
+- [**Repositories**](extensions/repositories/README.md) finds local Git repositories and opens their worktrees in separate Rex tabs.
 
 ## Install
 
-Both extensions run on the local Rex server and need no extra Lua packages. Add to Chat uses the macOS clipboard via `pbpaste`. Worktrees requires Git and [Worktrunk](https://worktrunk.dev/) (`wt`) on the server’s `PATH`. You can also [set the path to `wt`](extensions/worktrees/README.md#install) explicitly.
+Both extensions run on the local Rex server and need no extra Lua packages. Add to Chat uses the macOS clipboard via `pbpaste`. Repositories uses Git to open repositories and [Worktrunk](https://worktrunk.dev/) (`wt`) to manage checkouts. You can [set the path to `wt`](extensions/repositories/README.md#install) explicitly.
 
 1. From the repository root, copy the folders you want next to your Rex `init.lua`. For the default location:
 
    ```sh
    mkdir -p ~/.config/rex
    cp -R extensions/add-to-chat ~/.config/rex/
-   cp -R extensions/worktrees ~/.config/rex/
+   cp -R extensions/repositories ~/.config/rex/
    ```
 
 2. Add one line per installed extension to `~/.config/rex/init.lua`:
 
    ```lua
    require("add-to-chat").setup()
-   require("worktrees").setup()
+   require("repositories").setup()
    ```
 
 3. Check the config and reload it if the check passes:
@@ -30,7 +30,7 @@ Both extensions run on the local Rex server and need no extra Lua packages. Add 
    rex config check && rex config reload
    ```
 
-Open the Rex command palette to try the extensions. Choose **Add to Chat** with [a passage on the clipboard](extensions/add-to-chat/README.md#quote-a-passage), or choose **Worktrees** from [a terminal in a Git checkout](extensions/worktrees/README.md#switch-or-create).
+Open the Rex command palette to try the extensions. Choose **Add to Chat** with [a passage on the clipboard](extensions/add-to-chat/README.md#quote-a-passage), or choose **Repositories** to [find a local Git repository](extensions/repositories/README.md#find-repositories).
 
 ## Development
 

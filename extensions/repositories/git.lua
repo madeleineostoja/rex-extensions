@@ -1,5 +1,5 @@
-local cmd = require("worktrees.command")
-local path = require("worktrees.path")
+local cmd = require("repositories.command")
+local path = require("repositories.path")
 local M = {}
 
 local function git(dir, ...)

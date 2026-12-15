@@ -16,7 +16,7 @@ function M.failure(argv, result, err)
 end
 
 function M.run(argv, cwd, timeout)
-  -- Inherited Git overrides must not redirect operations into a different repository.
+  -- Keep inherited overrides from redirecting operations to another repository.
   return rex.exec(argv, {
     cwd = cwd,
     stdin = "",
@@ -30,6 +30,7 @@ function M.run(argv, cwd, timeout)
       GIT_ALTERNATE_OBJECT_DIRECTORIES = false,
       GIT_PREFIX = false,
       GIT_NAMESPACE = false,
+      GH_REPO = false,
     },
   })
 end

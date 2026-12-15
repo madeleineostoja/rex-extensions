@@ -1,6 +1,6 @@
-# Worktrees for Rex
+# Repositories for Rex
 
-Keep a dev server running on one branch while you fix a bug on another. **Worktrees** opens each Git checkout in its own tab and groups the tabs for a repository in one Rex session. You can open existing worktrees or create one without registering the repository first.
+Find your Git repositories, create and switch worktrees, check out pull requests, and clean up finished work from Rex. Each repository gets one session and each checkout gets its own tab, so you can keep a dev server running while you review a pull request in another checkout.
 
 ## Install
 
@@ -8,11 +8,19 @@ Use a local [Rex](https://www.superlogical.com/rex/) session on macOS. The exten
 
 [Copy the extension and load it in Rex](../../README.md#install).
 
-The Rex server must be able to find `git` on its `PATH`. If it can’t find `wt`, replace the setup line with one that specifies the absolute path to your installation:
+The Rex server must be able to find `git` on its `PATH`. If it can’t find `wt`, pass its absolute path as the `wt` option in `setup()`.
+
+## Find repositories
+
+Choose **Repositories** in the command palette. The first invocation searches your home directory, up to five levels below it. Discovery skips hidden directories and symlinks, stops when it reaches a checkout, and does not list linked worktrees separately. To search a narrower area, replace the default root:
 
 ```lua
-require("worktrees").setup({ wt = os.getenv("HOME") .. "/.nix-profile/bin/wt" })
+require("repositories").setup({ roots = { "~/Code", "~/Osta" } })
 ```
+
+The picker uses the saved inventory. Choose **Refresh** after cloning, moving or removing repositories. Large inventories show at most 1,999 repositories; use narrower roots if needed.
+
+Choose a repository to resume its session or open its primary checkout. In a session opened by the extension, commands use that repository even if your shell is in another directory. Elsewhere, they use the focused terminal's repository, even if it hasn't been discovered, or ask you to choose one.
 
 ## Switch or create
 
@@ -24,11 +32,13 @@ From a terminal in a Git checkout, choose **Worktrees** in the command palette.
 
 Closing a tab leaves the checkout on disk. To delete it, use [Remove Worktrees](#clean-up-finished-work).
 
-## Switch repositories
+## Open a pull request in a worktree
 
-Choose **Repositories** to resume a recent repository or **Open…** to enter a local path. Closing a session leaves the repository in the list. When you return, Rex opens its primary checkout.
+In **Worktrees**, enter `pr:123` or paste a GitHub pull request URL and select the typed text. Use links for the current repository: Worktrunk resolves the number using that repository's remote configuration. Worktrunk also accepts GitLab `mr:123` references and merge request URLs.
 
-**Which repository will a command use?** In a session opened by the extension, commands use that repository even if your shell is in another directory. Elsewhere, they use the focused terminal’s repository or ask you to choose one.
+To browse instead, choose **Pull Requests…**. Rex lists the 50 newest open GitHub pull requests, including drafts, and filters that list as you type. Select a result to open or reuse its worktree.
+
+GitHub operations require a signed-in [GitHub CLI](https://cli.github.com/) (`gh`) on the Rex server's `PATH`. GitLab checkout uses `glab` through Worktrunk. Local operations do not need either CLI.
 
 ## Clean up finished work
 
@@ -48,7 +58,7 @@ An **Open** label means the extension found a tab it opened. It doesn’t check 
 ## Troubleshooting
 
 - **Creation failed:** Check **Worktrees** before retrying. A hook or Rex operation can fail after Worktrunk creates the checkout. If a hook needs approval, review it in an interactive Worktrunk session.
-- **Repository moved:** Choose **Repositories → Open…** and enter the new path. The extension won’t redirect a saved entry to a different repository at the old path.
+- **Repository moved:** Choose **Refresh** in **Repositories**. If the new location is outside the search, update your configured roots.
 - **Worktree opened twice:** The extension reuses only tabs it remembers opening. It doesn’t adopt ordinary terminals or unrelated Rex sessions.
 
-Recent repositories and Rex IDs live in `$XDG_STATE_HOME/rex-extensions/worktrees-navigation.json`, defaulting to `~/.local/state/rex-extensions/worktrees-navigation.json`. The extension doesn’t import entries from the old registry.
+The discovery inventory, recent repositories and Rex IDs live in `$XDG_STATE_HOME/rex-extensions/worktrees-navigation.json`, defaulting to `~/.local/state/rex-extensions/worktrees-navigation.json`.

@@ -1,9 +1,9 @@
-local git = require("worktrees.git")
-local removal = require("worktrees.removal")
-local registry = require("worktrees.registry")
-local ui = require("worktrees.ui")
-local navigation = require("worktrees.navigation")
-local wt = require("worktrees.worktrunk")
+local git = require("repositories.git")
+local removal = require("repositories.removal")
+local registry = require("repositories.registry")
+local ui = require("repositories.ui")
+local navigation = require("repositories.navigation")
+local wt = require("repositories.worktrunk")
 
 describe("worktree maintenance", function()
   local project = { id = "/repo/.git", primary = "/repo" }

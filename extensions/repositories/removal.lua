@@ -1,10 +1,10 @@
-local git = require("worktrees.git")
-local navigation = require("worktrees.navigation")
-local path = require("worktrees.path")
-local projects = require("worktrees.projects")
-local registry = require("worktrees.registry")
-local ui = require("worktrees.ui")
-local wt = require("worktrees.worktrunk")
+local git = require("repositories.git")
+local navigation = require("repositories.navigation")
+local path = require("repositories.path")
+local projects = require("repositories.projects")
+local registry = require("repositories.registry")
+local ui = require("repositories.ui")
+local wt = require("repositories.worktrunk")
 local M = {}
 
 local function open_tabs(project)

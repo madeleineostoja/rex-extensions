@@ -1,5 +1,5 @@
-local cmd = require("worktrees.command")
-local path = require("worktrees.path")
+local cmd = require("repositories.command")
+local path = require("repositories.path")
 local M = {}
 local executable = "wt"
 
@@ -27,18 +27,33 @@ local function decode(out)
   return type(value) == "table" and value or nil
 end
 
-function M.switch(dir, branch, create)
+function M.is_pr_reference(target)
+  if target:match("^pr:%d+$") or target:match("^mr:%d+$") then
+    return true
+  end
+  local url_path = target:match("^https?://[^/%s]+(/[^%s?#]+)")
+  if not url_path then
+    return false
+  end
+  local url = url_path .. "/"
+  return url:match("^/[^/]+/[^/]+/pull/%d+/") ~= nil
+    or url:match("^/.+/%-/merge_requests/%d+/") ~= nil
+end
+
+function M.switch(dir, target, create)
   local args = { "switch", "--no-cd", "--format=json" }
   if create then
     args[#args + 1] = "--create"
   end
-  args[#args + 1] = branch
+  args[#args + 1] = target
   local out, err = run(dir, 60, unpack(args))
   local result = decode(out)
   if
     not result
     or not path.absolute(result.path)
-    or result.branch ~= branch
+    or type(result.branch) ~= "string"
+    or result.branch == ""
+    or (not M.is_pr_reference(target) and result.branch ~= target)
     or (result.action ~= "created" and result.action ~= "existing")
   then
     return nil, err or "Worktrunk did not report the requested checkout."
