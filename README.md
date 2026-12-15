@@ -1,15 +1,17 @@
 # Rex Extensions
 
-Two independent Lua extensions for [Rex](https://www.superlogical.com/rex/) on macOS. Install either or both.
+Two shortcuts for everyday work in [Rex](https://www.superlogical.com/rex/) on macOS. Install either extension or use both.
 
-- [**Add to Chat**](extensions/add-to-chat/README.md) quotes copied text in your chat draft. Reply to several passages before sending one message.
-- [**Repositories**](extensions/repositories/README.md) finds local Git repositories and opens their worktrees in separate Rex tabs.
+| Extension | What you can do |
+| --- | --- |
+| [**Add to Chat**](extensions/add-to-chat/README.md) | Quote several parts of an agent’s answer, write a reply under each one, and send a single message. |
+| [**Repositories**](extensions/repositories/README.md) | Open a pull request in its own tab while your dev server keeps running on your current branch. |
 
 ## Install
 
-Both extensions run on the local Rex server and need no extra Lua packages. Add to Chat uses the macOS clipboard via `pbpaste`. Repositories uses Git to open repositories and [Worktrunk](https://worktrunk.dev/) (`wt`) to manage checkouts. You can [set the path to `wt`](extensions/repositories/README.md#install) explicitly.
+Both extensions run in local Rex sessions. **Add to Chat** needs nothing extra. For **Repositories**, install Git and [Worktrunk](https://worktrunk.dev/).
 
-1. From the repository root, copy the folders you want next to your Rex `init.lua`. For the default location:
+1. From the root of this repository, copy the extensions you want into your Rex config folder. If you only want one, skip the other `cp` command.
 
    ```sh
    mkdir -p ~/.config/rex
@@ -17,24 +19,24 @@ Both extensions run on the local Rex server and need no extra Lua packages. Add 
    cp -R extensions/repositories ~/.config/rex/
    ```
 
-2. Add one line per installed extension to `~/.config/rex/init.lua`:
+2. Add the matching lines to `~/.config/rex/init.lua`:
 
    ```lua
    require("add-to-chat").setup()
    require("repositories").setup()
    ```
 
-3. Check the config and reload it if the check passes:
+3. Check and reload your config:
 
    ```sh
    rex config check && rex config reload
    ```
 
-Open the Rex command palette to try the extensions. Choose **Add to Chat** with [a passage on the clipboard](extensions/add-to-chat/README.md#quote-a-passage), or choose **Repositories** to [find a local Git repository](extensions/repositories/README.md#find-repositories).
+Open the Rex command palette and try [**Add to Chat**](extensions/add-to-chat/README.md#quote-a-passage) or [**Repositories**](extensions/repositories/README.md#find-repositories). You can also assign keyboard shortcuts in Rex settings.
 
 ## Development
 
-Install [mise](https://mise.jdx.dev/), then run from the repository root:
+Install [mise](https://mise.jdx.dev/), then run these commands from the repository root:
 
 ```sh
 mise install
@@ -42,6 +44,6 @@ mise run setup
 mise run check
 ```
 
-`mise run check` checks formatting, runs Luacheck and runs the Busted tests. Use `mise run format` to apply formatting.
+Use `mise run check` to check formatting, lint the code and run tests. Use `mise run format` to apply formatting.
 
 [MIT licence](LICENSE)

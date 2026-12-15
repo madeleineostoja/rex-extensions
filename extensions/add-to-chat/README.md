@@ -1,32 +1,40 @@
 # Add to Chat for Rex
 
-Quote text from an agent’s reply or another app without leaving your chat draft. **Add to Chat** inserts a Markdown quote at the cursor and leaves room for your reply. It doesn’t send the message.
+Reply to an agent point by point without sending a separate message for each thought. **Add to Chat** turns copied text into a Markdown quote in your draft. You decide when to send it.
 
-## Install
-
-Use a local [Rex](https://www.superlogical.com/rex/) session on macOS. The extension uses the built-in `pbpaste` command and was tested with Rex API revision 37.
-
-[Copy the extension and load it in Rex](../../README.md#install).
-
-If you’re switching from Annotate, replace its setup call with `require("add-to-chat").setup()`. After Rex reloads successfully, you can remove the old `annotate/` folder.
-
-## Quote a passage
-
-1. Copy the text you want to quote. In Rex, selecting text is enough if **Copy on selection** is on.
-2. Focus the terminal where the agent is waiting for input. Place the cursor where you want the quote. The quote starts on the next line.
-3. Choose **Add to Chat** from the command palette.
-4. Type your reply below the quote. Repeat for other passages, then send the draft as usual.
-
-For example, copy the first sentence below, run **Add to Chat**, then type the question:
+Here’s what a single message might look like:
 
 ```markdown
 > This would require a database migration.
 
-Can we avoid that for the initial release?
+Can we avoid that for the first release?
+
+> We could also add CSV export.
+
+Let's save that for later.
 ```
+
+## Install
+
+[Add the extension to Rex](../../README.md#install). It uses the macOS clipboard and works in local [Rex](https://www.superlogical.com/rex/) sessions. No extra tools required.
+
+**Tip:** Assign a keyboard shortcut to **Add to Chat** in Rex settings. With **Copy on selection** enabled, you can select a passage in Rex and press your shortcut to quote it.
+
+## Quote a passage
+
+1. Copy a passage from the agent’s answer or another app.
+2. Put the cursor in your chat draft where you want the quote.
+3. Press your shortcut or choose **Add to Chat** from the command palette.
+4. Write your reply below the quote. Repeat for as many passages as you like, then send the message as usual.
 
 ## Troubleshooting
 
-- **Wrong passage?** The command reads the clipboard, not the current selection. Delete the quote from your draft, copy the intended text and try again.
-- **Nothing inserted?** Copy nonblank text without terminal control characters. Make sure you’re in a local session and the chat input has focus.
-- **Bracketed paste disabled?** This terminal mode lets an application treat pasted line breaks as text rather than Enter keystrokes. Add to Chat won’t paste without it. It checks the mode, not which program is running, so make sure the agent is ready for input before you paste.
+- **Wrong passage?** The command uses the clipboard. Copy the text again if selecting it didn’t copy it.
+- **Nothing inserted?** Copy some plain text and make sure the agent is ready for input in the focused terminal. Add to Chat requires bracketed paste so the app treats line breaks as text rather than Enter keystrokes.
+
+<details>
+<summary>Switching from Annotate?</summary>
+
+Replace the old setup call with `require("add-to-chat").setup()`. Once Rex reloads successfully, you can remove the old `annotate/` folder.
+
+</details>
