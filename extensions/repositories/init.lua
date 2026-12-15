@@ -1,9 +1,10 @@
-local discovery = require("repositories.discovery")
-local navigation = require("repositories.navigation")
-local projects = require("repositories.projects")
-local removal = require("repositories.removal")
-local worktrees = require("repositories.worktrees")
-local wt = require("repositories.worktrunk")
+local package_name = ...
+local discovery = require(package_name .. ".discovery")
+local navigation = require(package_name .. ".navigation")
+local projects = require(package_name .. ".projects")
+local removal = require(package_name .. ".removal")
+local worktrees = require(package_name .. ".worktrees")
+local wt = require(package_name .. ".worktrunk")
 local M = {}
 
 local function action(name, title, run)

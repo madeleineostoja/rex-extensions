@@ -33,6 +33,6 @@ The quote goes at your cursor. You can respond to several passages in one draft 
 <details>
 <summary>Switching from Annotate?</summary>
 
-Replace the old setup call with `require("add-to-chat").setup()`. Once Rex reloads successfully, you can remove the old `annotate/` folder.
+Replace the old setup call with `require("rex-extensions.add-to-chat").setup()`. Once Rex reloads successfully, you can remove the old `annotate/` folder.
 
 </details>

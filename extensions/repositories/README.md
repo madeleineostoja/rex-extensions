@@ -24,7 +24,7 @@ Cloned, moved or removed a repository? Choose **Refresh** to update the list.
 Replace the default setup line in `init.lua` with your preferred folders:
 
 ```lua
-require("repositories").setup({ roots = { "~/Code", "~/Projects" } })
+require("rex-extensions.repositories").setup({ roots = { "~/Code", "~/Projects" } })
 ```
 
 The search skips hidden folders and symlinks and stops at each checkout. Linked worktrees appear under **Worktrees** instead. If you reach the limit of 1,999 repositories, choose narrower search folders.
@@ -61,6 +61,6 @@ Worktrunk decides which local branches to delete. Neither command deletes remote
 
 ## Troubleshooting
 
-- **Rex can’t find a tool?** Make sure the Rex server can find Git and any required CLIs on its `PATH`. For Worktrunk, you can specify the full path: `require("repositories").setup({ wt = "/path/to/wt" })`.
+- **Rex can’t find a tool?** Make sure the Rex server can find Git and any required CLIs on its `PATH`. For Worktrunk, you can specify the full path: `require("rex-extensions.repositories").setup({ wt = "/path/to/wt" })`.
 - **Worktree creation failed?** Check **Worktrees** before retrying. The checkout may already exist. If a hook needs approval, review it in an interactive Worktrunk session.
 - **Wrong repository?** Sessions opened through **Repositories** stay tied to that project even if you change directories. In other sessions, **Worktrees** uses the focused terminal’s repository or asks you to pick one.

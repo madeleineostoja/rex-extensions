@@ -1,4 +1,5 @@
-local path = require("repositories.path")
+local package_name = (...):match("^(.*)%.")
+local path = require(package_name .. ".path")
 local M = {}
 
 local function answer(value, why, detail)

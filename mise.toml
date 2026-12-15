@@ -10,21 +10,31 @@ luarocks --tree .rocks install busted 2.3.0
 """
 
 [tasks.format]
-run = "stylua extensions"
+run = "stylua *.lua extensions"
 
 [tasks.format-check]
-run = "stylua --check extensions"
+run = "stylua --check *.lua extensions"
 
 [tasks.lint]
 run = """
 eval "$(luarocks --tree .rocks path)"
-luacheck extensions
+luacheck *.lua extensions
 """
 
 [tasks.test]
 run = """
 eval "$(luarocks --tree .rocks path)"
 LUA_PATH="extensions/?.lua;extensions/?/init.lua;$LUA_PATH" busted extensions --recursive
+
+# Match Rex's module search path without the standalone packages on LUA_PATH.
+mkdir -p tmp
+config=$(mktemp -d tmp/rex.XXXXXX)
+trap 'rm -f "$config/rex-extensions"; rmdir "$config"' EXIT
+ln -s "$PWD" "$config/rex-extensions"
+LUA_PATH="$config/?.lua;$config/?/init.lua" lua -e '
+  assert(require("rex-extensions.repositories").setup)
+  assert(require("rex-extensions.add-to-chat").setup)
+'
 """
 
 [tasks.check]

@@ -1,5 +1,6 @@
-local path = require("repositories.path")
-local registry = require("repositories.registry")
+local package_name = (...):match("^(.*)%.")
+local path = require(package_name .. ".path")
+local registry = require(package_name .. ".registry")
 local M = {}
 
 local terminal = "com.superlogical.terminal"

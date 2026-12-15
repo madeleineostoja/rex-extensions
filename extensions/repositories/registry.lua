@@ -1,5 +1,6 @@
-local cmd = require("repositories.command")
-local path = require("repositories.path")
+local package_name = (...):match("^(.*)%.")
+local cmd = require(package_name .. ".command")
+local path = require(package_name .. ".path")
 local M = {}
 
 local function location()

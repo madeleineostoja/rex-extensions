@@ -1,9 +1,10 @@
-local discovery = require("repositories.discovery")
-local git = require("repositories.git")
-local navigation = require("repositories.navigation")
-local path = require("repositories.path")
-local registry = require("repositories.registry")
-local ui = require("repositories.ui")
+local package_name = (...):match("^(.*)%.")
+local discovery = require(package_name .. ".discovery")
+local git = require(package_name .. ".git")
+local navigation = require(package_name .. ".navigation")
+local path = require(package_name .. ".path")
+local registry = require(package_name .. ".registry")
+local ui = require(package_name .. ".ui")
 local M = {}
 
 function M.label(project)

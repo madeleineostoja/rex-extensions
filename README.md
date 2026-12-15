@@ -21,26 +21,21 @@ Turn on **Copy on selection** in Rex for this workflow. Otherwise, copy the pass
 
 You’ll need Git and the `rex` CLI. For **Repositories**, install [Worktrunk](https://worktrunk.dev/) to create and clean up worktrees.
 
-### 1. Clone and link
+### 1. Clone into your Rex config folder
 
-Link the extensions next to your Rex [config file](https://www.superlogical.com/rex/docs/customize/config) so you can update both with one `git pull`. These commands use the default config folder. Skip the `ln` line for any extension you don’t want.
-
-If you previously copied an extension into `~/.config/rex`, move that copy aside before linking it.
+Clone the repository as `rex-extensions` next to your Rex [config file](https://www.superlogical.com/rex/docs/customize/config). For the default location, run:
 
 ```sh
-git clone https://github.com/madeleineostoja/rex-extensions.git ~/.local/share/rex-extensions
-mkdir -p ~/.config/rex
-ln -s ~/.local/share/rex-extensions/extensions/repositories ~/.config/rex/
-ln -s ~/.local/share/rex-extensions/extensions/add-to-chat ~/.config/rex/
+git clone https://github.com/madeleineostoja/rex-extensions.git ~/.config/rex/rex-extensions
 ```
 
-### 2. Enable in Rex
+### 2. Enable the extensions you want
 
-Open or create `~/.config/rex/init.lua`. Include one setup line for each extension you linked:
+Open or create `~/.config/rex/init.lua`. Add either line or both:
 
 ```lua
-require("repositories").setup()
-require("add-to-chat").setup()
+require("rex-extensions.repositories").setup()
+require("rex-extensions.add-to-chat").setup()
 ```
 
 ### 3. Check and reload
@@ -55,10 +50,8 @@ All commands are available in the command palette. For quicker access, assign ke
 
 ## Update
 
-The links point into your clone, so there’s no need to reinstall:
-
 ```sh
-git -C ~/.local/share/rex-extensions pull --ff-only && rex config check && rex config reload
+git -C ~/.config/rex/rex-extensions pull --ff-only && rex config check && rex config reload
 ```
 
 ## Development
