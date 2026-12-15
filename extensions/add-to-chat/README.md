@@ -1,36 +1,34 @@
 # Add to Chat for Rex
 
-Reply to an agent point by point without sending a separate message for each thought. **Add to Chat** turns copied text into a Markdown quote in your draft. You decide when to send it.
-
-Here’s what a single message might look like:
+Highlight the part of your agent’s response you want to discuss and press a shortcut. **Add to Chat** inserts it as a Markdown quote in the message you’re writing, with room for your reply underneath.
 
 ```markdown
-> This would require a database migration.
+> We can drop the old column in the same migration.
 
-Can we avoid that for the first release?
-
-> We could also add CSV export.
-
-Let's save that for later.
+What happens if we roll back the app after the migration runs?
 ```
+
+The quote goes at your cursor. You can respond to several passages in one draft without sending anything until you’re ready.
 
 ## Install
 
-[Add the extension to Rex](../../README.md#install). It uses the macOS clipboard and works in local [Rex](https://www.superlogical.com/rex/) sessions. No extra tools required.
+[Install Add to Chat](../../README.md#install) for local [Rex](https://www.superlogical.com/rex/) sessions on macOS. Then in Rex settings:
 
-**Tip:** Assign a keyboard shortcut to **Add to Chat** in Rex settings. With **Copy on selection** enabled, you can select a passage in Rex and press your shortcut to quote it.
+- Enable **Copy on selection** so highlighting a passage copies it automatically.
+- Assign a keyboard shortcut to **Add to Chat**. Try **⌘A** if you don’t use it for Select All.
 
 ## Quote a passage
 
-1. Copy a passage from the agent’s answer or another app.
-2. Put the cursor in your chat draft where you want the quote.
-3. Press your shortcut or choose **Add to Chat** from the command palette.
-4. Write your reply below the quote. Repeat for as many passages as you like, then send the message as usual.
+1. Highlight a passage in your agent’s response. If **Copy on selection** is off, copy it manually.
+2. With the agent’s chat input focused, press your shortcut or choose **Add to Chat** from the command palette.
+3. Type your reply below the quote. Repeat for any other passages, then send your message as usual.
+
+**Why the clipboard?** Rex doesn’t expose the current selection to extensions, so Add to Chat reads the macOS clipboard. That also means you can copy an error from another terminal or a paragraph from your browser and quote it the same way.
 
 ## Troubleshooting
 
-- **Wrong passage?** The command uses the clipboard. Copy the text again if selecting it didn’t copy it.
-- **Nothing inserted?** Copy some plain text and make sure the agent is ready for input in the focused terminal. Add to Chat requires bracketed paste so the app treats line breaks as text rather than Enter keystrokes.
+- **Wrong passage?** Copy the text again and run **Add to Chat** before copying anything else.
+- **Nothing inserted?** Check that the agent is ready for input and you’ve copied plain text. Add to Chat requires bracketed paste so the app treats line breaks as text rather than Enter keystrokes.
 
 <details>
 <summary>Switching from Annotate?</summary>

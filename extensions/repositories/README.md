@@ -1,16 +1,20 @@
 # Repositories for Rex
 
-Review a pull request without putting your own changes aside. **Repositories** gives each Git repository a Rex session and each worktree its own tab. A worktree is a separate checkout, so you can switch branches by switching tabs and leave your dev server running.
+Give each Git repository a persistent Rex session and each worktree its own tab. Use **Repositories** to jump between projects and **Worktrees** to switch tasks within a project.
+
+A worktree is a separate working directory for the same repository. You can leave an agent working on a feature in one tab, start a bug fix in another and switch back without stashing changes or restarting either terminal.
 
 ## Install
 
-Use a local [Rex](https://www.superlogical.com/rex/) session on macOS with Git and [Worktrunk](https://worktrunk.dev/) installed. Then [add the extension to Rex](../../README.md#install).
+[Install Repositories](../../README.md#install) for local [Rex](https://www.superlogical.com/rex/) sessions on macOS. You’ll need Git to open repositories and [Worktrunk](https://worktrunk.dev/) to create and remove worktrees.
 
-**Tip:** Assign keyboard shortcuts to **Repositories** and **Worktrees** in Rex settings. Use the first to switch projects and the second to switch branches within a project.
+**Tip:** In Rex settings, assign **⌘O** to **Worktrees** and a second shortcut to **Repositories**. Both commands also work from the command palette.
 
 ## Find repositories
 
-Choose **Repositories** from the command palette. Rex searches your home folder the first time. Pick a repository to open it or return to its session.
+Open **Repositories** and type a project name to filter the list. Recent projects appear first. By default, the first search starts in your home folder and goes up to five levels deep.
+
+Select a project to open a terminal in its main checkout. If the project already has a session, Rex takes you back to its active tab.
 
 Cloned, moved or removed a repository? Choose **Refresh** to update the list.
 
@@ -23,22 +27,22 @@ Replace the default setup line in `init.lua` with your preferred folders:
 require("repositories").setup({ roots = { "~/Code", "~/Projects" } })
 ```
 
-The search goes five levels deep, skips hidden folders and symlinks, and stops at each checkout. Linked worktrees appear under **Worktrees** instead. If you reach the limit of 1,999 repositories, choose narrower search folders.
+The search skips hidden folders and symlinks and stops at each checkout. Linked worktrees appear under **Worktrees** instead. If you reach the limit of 1,999 repositories, choose narrower search folders.
 
 </details>
 
 ## Start a task or switch branches
 
-Open **Worktrees** from the command palette in your project.
+Open **Worktrees** to see the project’s checkouts, including ones you created outside Rex.
 
-- **Start a task:** Type a branch name like `fix/login` and select it. Worktrunk checks out the branch if it exists or creates it from the default base.
-- **Resume work:** Pick an existing worktree, even one you created outside Rex. If the extension already opened a tab for it, Rex takes you back there.
+- **Resume work:** Select a worktree to open a tab named after its branch. If the extension already has a tab for that worktree, Rex focuses it instead.
+- **Start a task:** Type a branch name like `fix/login` and select it. If there’s no worktree for that branch, Worktrunk creates one. If the branch is new too, Worktrunk creates it from the default base.
 
 Closing a tab leaves the worktree on disk. You can reopen it later or [remove it when you’re done](#clean-up-finished-work).
 
 ## Review a pull request
 
-In **Worktrees**, choose **Pull Requests…** to search the 50 newest open GitHub pull requests, including drafts. Select one to open its worktree.
+In **Worktrees**, choose **Pull Requests…** to search the 50 newest open GitHub pull requests, including drafts. Select a pull request to open its existing worktree or create one for the review.
 
 Already have a link? Paste the pull request URL or type `pr:123` in **Worktrees**. For GitLab, use a merge request URL or `mr:123`. Use links for the current repository because Worktrunk looks up the number there.
 
