@@ -18,7 +18,7 @@ If you’re switching from Annotate, replace its setup and binding with the line
 ## Quote a passage
 
 1. Copy the text you want to quote. In Rex, selecting text is enough if **Copy on selection** is on.
-2. Focus the terminal where the agent is waiting for input. Place the cursor where you want the quote.
+2. Focus the terminal where the agent is waiting for input. Place the cursor on an empty line where you want the quote.
 3. Choose **Add to Chat** from the command palette, or press **⌘⇧A** if you added the shortcut.
 4. Type your reply below the quote. Repeat for other passages, then send the draft as usual.
 

@@ -41,7 +41,7 @@ describe("Add to Chat", function()
     assert.same({
       session_id = "s",
       block_id = "origin",
-      event = { type = "paste", payload = { text = "\n\n> Original quote\n\n" } },
+      event = { type = "paste", payload = { text = "> Original quote\n\n" } },
     }, paste)
   end)
 
