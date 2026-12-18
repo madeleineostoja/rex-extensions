@@ -95,12 +95,9 @@ function M.resolve(ctx, explicit)
   if explicit then
     return explicit
   end
-  if ctx.session_id then
-    for _, p in pairs(registry.read().projects) do
-      if p.session == ctx.session_id then
-        return p
-      end
-    end
+  local project = registry.for_session(ctx.session_id)
+  if project then
+    return project
   end
   local cwd = navigation.cwd(ctx)
   return (cwd and git.project(cwd)) or M.pick(ctx, "Choose Repository")

@@ -49,6 +49,65 @@ describe("repository context", function()
   end)
 end)
 
+describe("repository new tabs", function()
+  local old_rex, actions, bindings
+  before_each(function()
+    old_rex, actions, bindings = _G.rex, {}, {}
+    _G.rex = {
+      action = function(spec)
+        actions[spec.name] = spec.run
+      end,
+      bind = function(key, name)
+        bindings[key] = actions[name]
+      end,
+      layout = {
+        block = function(spec)
+          return spec
+        end,
+      },
+      session = { new_window = stub().returns({ window_id = "extra" }) },
+      client = { queue = stub() },
+    }
+    stub(registry, "read", { projects = { repo = { session = "repo", primary = "/main" } } })
+  end)
+  after_each(function()
+    registry.read:revert()
+    _G.rex = old_rex
+  end)
+
+  it("opens a focused shell at the primary checkout even from a linked worktree", function()
+    require("repositories").setup()
+    rex.call = stub().returns({ host_id = "local" })
+    rex.session.describe_block = stub().returns({ block = { host_id = "local" } })
+    bindings["cmd+t"]({ session_id = "repo", block_id = "linked" })
+    assert.stub(rex.session.new_window).was_called_with({
+      session_id = "repo",
+      focus = true,
+      layout = { flavor = "com.superlogical.terminal.shell", options = { cwd = "/main" } },
+    })
+    assert.stub(rex.client.queue).was_not_called()
+  end)
+
+  it("delegates unmanaged and remote sessions and unreadable state to Rex", function()
+    require("repositories").setup({})
+    local open = bindings["cmd+t"]
+    open({ session_id = "scratch" })
+    open({ session_id = "repo", server = "remote" })
+    registry.read.invokes(function()
+      error("unreadable registry")
+    end)
+    open({ session_id = "repo" })
+    assert.stub(rex.client.queue).was_called(3)
+    assert.stub(rex.client.queue).was_called_with("client.tab.new")
+    assert.stub(rex.session.new_window).was_not_called()
+  end)
+
+  it("leaves the shortcut alone when disabled", function()
+    require("repositories").setup({ new_tabs_in_repo = false })
+    assert.is_nil(bindings["cmd+t"])
+  end)
+end)
+
 describe("opening a repository", function()
   it("refreshes the inventory and resumes a live repository session as-is", function()
     local project = { id = "/repo/.git", primary = "/repo", session = "session", recent = 1 }

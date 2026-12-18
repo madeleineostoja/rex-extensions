@@ -18,6 +18,10 @@ Choose **Repositories** in the command palette. The first invocation searches yo
 require("repositories").setup({ roots = { "~/Code", "~/Osta" } })
 ```
 
+By default, **⌘T** opens a fresh shell at the primary checkout root from any tab in a managed local session, including a linked worktree. It leaves the tab that **Worktrees** focuses unchanged. In other sessions, **⌘T** runs Rex’s **New Tab** action. Splits, the **+** button and the menu keep their native behaviour.
+
+To leave **⌘T** unbound by Repositories, add `new_tabs_in_repo = false` to the `setup` options.
+
 The picker uses the saved inventory. Choose **Refresh** after cloning, moving or removing repositories. Large inventories show at most 1,999 repositories; use narrower roots if needed.
 
 Choose a repository to resume its session or open its primary checkout. In a session opened by the extension, commands use that repository even if your shell is in another directory. Elsewhere, they use the focused terminal's repository, even if it hasn't been discovered, or ask you to choose one.

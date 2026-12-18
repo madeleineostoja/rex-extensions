@@ -72,6 +72,16 @@ function M.read()
   return load(path.join(location(), "worktrees-navigation.json"))
 end
 
+function M.for_session(session)
+  if session then
+    for _, project in pairs(M.read().projects) do
+      if project.session == session then
+        return project
+      end
+    end
+  end
+end
+
 local function save(state, tmp, filename)
   local data = assert(rex.json.encode(state, { indent = true }))
   local f = assert(io.open(tmp, "wb"))

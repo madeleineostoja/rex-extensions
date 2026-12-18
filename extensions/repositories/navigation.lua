@@ -97,6 +97,28 @@ local function rex_label(label)
   return label:sub(1, last) .. "..."
 end
 
+local function shell(cwd)
+  return rex.layout.block({ flavor = terminal .. ".shell", options = { cwd = cwd } })
+end
+
+function M.new_tab(ctx)
+  if not ctx.server and ctx.session_id then
+    local ok, project = pcall(registry.for_session, ctx.session_id)
+    if ok and project and M.local_context(ctx) then
+      -- Ordinary tabs must not replace the tab that Worktrees focuses.
+      local created = rex.session.new_window({
+        session_id = ctx.session_id,
+        layout = shell(project.primary),
+        focus = true,
+      })
+      if created then
+        return
+      end
+    end
+  end
+  rex.client.queue("client.tab.new")
+end
+
 -- A nil row resumes the live project as-is.
 function M.open(ctx, project, row)
   local target = registry.update(function(state)
@@ -117,7 +139,7 @@ function M.open(ctx, project, row)
     local window = saved.windows[row.path]
     if not window then
       local spec = {
-        layout = rex.layout.block({ flavor = terminal .. ".shell", options = { cwd = row.path } }),
+        layout = shell(row.path),
         window_label = rex_label(path.display(row.branch or "Detached HEAD")),
       }
       if not saved.session then
