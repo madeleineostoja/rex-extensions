@@ -1,4 +1,5 @@
-local cmd = require("repositories.command")
+local package_name = (...):match("^(.*)%.")
+local cmd = require(package_name .. ".command")
 local M = {}
 
 function M.absolute(path)

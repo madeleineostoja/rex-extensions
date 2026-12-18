@@ -1,4 +1,5 @@
-local quote = require("add-to-chat.quote")
+local package_name = ...
+local quote = require(package_name .. ".quote")
 
 local M = {}
 

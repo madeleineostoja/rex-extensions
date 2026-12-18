@@ -1,68 +1,70 @@
 # Repositories for Rex
 
-Find your Git repositories, create and switch worktrees, check out pull requests, and clean up finished work from Rex. Each repository gets one session and each checkout gets its own tab, so you can keep a dev server running while you review a pull request in another checkout.
+Give each Git repository a persistent Rex session and each worktree its own tab. Use **Repositories** to jump between projects and **Worktrees** to switch tasks within a project.
+
+A worktree is a separate working directory for the same repository. You can leave an agent working on a feature in one tab, start a bug fix in another and switch back without stashing changes or restarting either terminal.
 
 ## Install
 
-Use a local [Rex](https://www.superlogical.com/rex/) session on macOS. The extension targets Rex API revision 37 and [Worktrunk](https://worktrunk.dev/) 0.83.0.
+[Install Repositories](../../README.md#install) for local [Rex](https://www.superlogical.com/rex/) sessions on macOS. You’ll need Git to open repositories and [Worktrunk](https://worktrunk.dev/) to create and remove worktrees.
 
-[Copy the extension and load it in Rex](../../README.md#install).
-
-The Rex server must be able to find `git` on its `PATH`. If it can’t find `wt`, pass its absolute path as the `wt` option in `setup()`.
+**Tip:** In Rex settings, assign **⌘O** to **Worktrees** and a second shortcut to **Repositories**. Both commands also work from the command palette.
 
 ## Find repositories
 
-Choose **Repositories** in the command palette. The first invocation searches your home directory, up to five levels below it. Discovery skips hidden directories and symlinks, stops when it reaches a checkout, and does not list linked worktrees separately. To search a narrower area, replace the default root:
+Open **Repositories** and type a project name to filter the list. Recent projects appear first. By default, the first search starts in your home folder and goes up to five levels deep.
+
+Select a project to open a terminal in its main checkout. If the project already has a session, Rex takes you back to its active tab.
+
+Cloned, moved or removed a repository? Choose **Refresh** to update the list.
+
+<details>
+<summary>Search only your project folders</summary>
+
+Replace the default setup line in `init.lua` with your preferred folders:
 
 ```lua
-require("repositories").setup({ roots = { "~/Code", "~/Osta" } })
+require("rex-extensions.repositories").setup({ roots = { "~/Code", "~/Projects" } })
 ```
+
+The search skips hidden folders and symlinks and stops at each checkout. Linked worktrees appear under **Worktrees** instead. If you reach the limit of 1,999 repositories, choose narrower search folders.
+
+</details>
 
 By default, **⌘T** opens a fresh shell at the primary checkout root from any tab in a managed local session, including a linked worktree. It leaves the tab that **Worktrees** focuses unchanged. In other sessions, **⌘T** runs Rex’s **New Tab** action. Splits, the **+** button and the menu keep their native behaviour.
 
 To leave **⌘T** unbound by Repositories, add `new_tabs_in_repo = false` to the `setup` options.
 
-The picker uses the saved inventory. Choose **Refresh** after cloning, moving or removing repositories. Large inventories show at most 1,999 repositories; use narrower roots if needed.
+## Start a task or switch branches
 
-Choose a repository to resume its session or open its primary checkout. In a session opened by the extension, commands use that repository even if your shell is in another directory. Elsewhere, they use the focused terminal's repository, even if it hasn't been discovered, or ask you to choose one.
+Open **Worktrees** to see the project’s checkouts, including ones you created outside Rex.
 
-## Switch or create
+- **Resume work:** Select a worktree to open a tab named after its branch. If the extension already has a tab for that worktree, Rex focuses it instead.
+- **Start a task:** Type a branch name like `fix/login` and select it. If there’s no worktree for that branch, Worktrunk creates one. If the branch is new too, Worktrunk creates it from the default base.
 
-From a terminal in a Git checkout, choose **Worktrees** in the command palette.
+Closing a tab leaves the worktree on disk. You can reopen it later or [remove it when you’re done](#clean-up-finished-work).
 
-- **Switch checkouts:** Select a worktree, including one created outside Rex. If the extension already has a tab for it, Rex focuses that tab.
-- **Start a task:** Enter a branch name such as `fix/login` and select the typed name. If the branch has a checkout, Rex opens it. Otherwise Worktrunk checks out the existing branch or creates a new branch from its default base. To choose another base, use `wt switch` in a terminal.
-- **Return to a running terminal:** Use Rex’s **Go to Anything** or **Navigate Back**.
+## Review a pull request
 
-Closing a tab leaves the checkout on disk. To delete it, use [Remove Worktrees](#clean-up-finished-work).
+In **Worktrees**, choose **Pull Requests…** to search the 50 newest open GitHub pull requests, including drafts. Select a pull request to open its existing worktree or create one for the review.
 
-## Open a pull request in a worktree
+Already have a link? Paste the pull request URL or type `pr:123` in **Worktrees**. For GitLab, use a merge request URL or `mr:123`. Use links for the current repository because Worktrunk looks up the number there.
 
-In **Worktrees**, enter `pr:123` or paste a GitHub pull request URL and select the typed text. Use links for the current repository: Worktrunk resolves the number using that repository's remote configuration. Worktrunk also accepts GitLab `mr:123` references and merge request URLs.
-
-To browse instead, choose **Pull Requests…**. Rex lists the 50 newest open GitHub pull requests, including drafts, and filters that list as you type. Select a result to open or reuse its worktree.
-
-GitHub operations require a signed-in [GitHub CLI](https://cli.github.com/) (`gh`) on the Rex server's `PATH`. GitLab checkout uses `glab` through Worktrunk. Local operations do not need either CLI.
+GitHub reviews need the [GitHub CLI](https://cli.github.com/) (`gh`) signed in. GitLab uses `glab`. You don’t need either for local branches.
 
 ## Clean up finished work
 
-> **Ignored files can be deleted.** Save your work, move files you need and stop running processes first. Removing a checkout leaves its tabs open and can leave programs running in a deleted directory.
+> **Save your changes, move any ignored files you want to keep and stop running processes first.** Removing a worktree can delete ignored files. It won’t close tabs or stop programs running there.
 
-Choose the command that matches what you want to remove:
+Choose a command from the palette:
 
-| Command palette | What happens |
-| --- | --- |
-| **Clean Up Worktrees** | Preview Worktrunk’s cleanup of integrated worktrees and local branches, including branches without checkouts. Choose **Clean Up** to run it. |
-| **Remove Worktrees** | Select specific linked checkouts, then choose **Remove Selected**. Worktrunk can remove a clean checkout with unmerged commits and keep its branch. |
+- **Clean Up Worktrees** previews worktrees and local branches whose changes have been integrated, including branches without a checkout. Choose **Clean Up** to confirm. Worktrunk checks again before removal, so the final list can change.
+- **Remove Worktrees** lets you pick individual worktrees. Choose **Remove Selected** to confirm. Worktrunk can remove a clean checkout with unmerged commits while keeping its branch.
 
-The cleanup preview is read-only. Worktrunk checks eligibility again when you confirm, so the final list can differ. For both commands, Worktrunk decides which local branches to delete. Neither command forces removal, bypasses hook approval or deletes remote branches.
-
-An **Open** label means the extension found a tab it opened. It doesn’t check other terminals or apps. Git status can also miss changes to files marked `assume-unchanged` or `skip-worktree`.
+Worktrunk decides which local branches to delete. Neither command deletes remote branches or forces removal. An **Open** label only identifies tabs the extension opened, not other terminals or apps.
 
 ## Troubleshooting
 
-- **Creation failed:** Check **Worktrees** before retrying. A hook or Rex operation can fail after Worktrunk creates the checkout. If a hook needs approval, review it in an interactive Worktrunk session.
-- **Repository moved:** Choose **Refresh** in **Repositories**. If the new location is outside the search, update your configured roots.
-- **Worktree opened twice:** The extension reuses only tabs it remembers opening. It doesn’t adopt ordinary terminals or unrelated Rex sessions.
-
-The discovery inventory, recent repositories and Rex IDs live in `$XDG_STATE_HOME/rex-extensions/worktrees-navigation.json`, defaulting to `~/.local/state/rex-extensions/worktrees-navigation.json`.
+- **Rex can’t find a tool?** Make sure the Rex server can find Git and any required CLIs on its `PATH`. For Worktrunk, you can specify the full path: `require("rex-extensions.repositories").setup({ wt = "/path/to/wt" })`.
+- **Worktree creation failed?** Check **Worktrees** before retrying. The checkout may already exist. If a hook needs approval, review it in an interactive Worktrunk session.
+- **Wrong repository?** Sessions opened through **Repositories** stay tied to that project even if you change directories. In other sessions, **Worktrees** uses the focused terminal’s repository or asks you to pick one.
