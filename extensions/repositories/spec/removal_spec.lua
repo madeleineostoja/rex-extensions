@@ -5,6 +5,24 @@ local ui = require("repositories.ui")
 local navigation = require("repositories.navigation")
 local wt = require("repositories.worktrunk")
 
+describe("Worktrunk cleanup", function()
+  it("disables the age guard for both preview and removal", function()
+    local cmd = require("repositories.command")
+    local commands = {}
+    local run = stub(cmd, "run", function(args)
+      commands[#commands + 1] = table.concat(args, " ")
+      return nil, "stopped before execution"
+    end)
+    wt.preview("/repo")
+    wt.cleanup("/repo")
+    run:revert()
+    assert.equals(2, #commands)
+    for _, command in ipairs(commands) do
+      assert.matches("--min-age=0s", command, 1, true)
+    end
+  end)
+end)
+
 describe("worktree maintenance", function()
   local project = { id = "/repo/.git", primary = "/repo" }
   local a = { path = "/a", branch = "a", head = "abc" }

@@ -68,8 +68,12 @@ local function results(out, err)
   return rows, err
 end
 
+local function prune(dir, timeout, mode)
+  return run(dir, timeout, "step", "prune", "--min-age=0s", mode, "--format=json")
+end
+
 function M.preview(dir)
-  local out, err = run(dir, 30, "step", "prune", "--dry-run", "--format=json")
+  local out, err = prune(dir, 30, "--dry-run")
   if err then
     return nil, err
   end
@@ -97,7 +101,7 @@ function M.preview(dir)
 end
 
 function M.cleanup(dir)
-  local out, err, diagnostics = run(dir, 120, "step", "prune", "--foreground", "--format=json")
+  local out, err, diagnostics = prune(dir, 120, "--foreground")
   local rows, failure = results(out, err)
   return rows, failure, diagnostics
 end
