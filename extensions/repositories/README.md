@@ -65,6 +65,14 @@ Both commands try to fetch before showing the picker so Worktrunk can see recent
 
 ## Troubleshooting
 
-- **Rex can’t find a tool?** Make sure the Rex server can find Git and any required CLIs on its `PATH`. For Worktrunk, you can specify the full path: `require("rex-extensions.repositories").setup({ wt = "/path/to/wt" })`.
+- **Rex can’t find a tool?** The Rex server may have a different `PATH` from your terminal. Add trusted, absolute directories to `extra_path` in `init.lua`:
+
+  ```lua
+  require("rex-extensions.repositories").setup({
+    extra_path = { os.getenv("HOME") .. "/.nix-profile/bin", "/opt/homebrew/bin" },
+  })
+  ```
+
+  Repositories searches these directories in order before the server’s `PATH`. This also applies to tools Worktrunk starts, such as `gh` and `glab`. It does not change your terminals or other extensions. To select a specific Worktrunk installation, put the directory containing `wt` first in `extra_path`.
 - **Worktree creation failed?** Check **Worktrees** before retrying. The checkout may already exist. If a hook needs approval, review it in an interactive Worktrunk session.
 - **Wrong repository?** Sessions opened through **Repositories** stay tied to that project even if you change directories. In other sessions, **Worktrees** uses the focused terminal’s repository or asks you to pick one.

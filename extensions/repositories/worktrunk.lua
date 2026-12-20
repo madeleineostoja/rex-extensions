@@ -2,20 +2,14 @@ local package_name = (...):match("^(.*)%.")
 local cmd = require(package_name .. ".command")
 local path = require(package_name .. ".path")
 local M = {}
-local executable = "wt"
-
-function M.configure(file)
-  assert(file == nil or path.absolute(file), "wt must be an absolute path to Worktrunk")
-  executable = file or "wt"
-end
 
 local function run(dir, timeout, ...)
-  local argv = { executable, ... }
+  local argv = { "wt", ... }
   local result, err = cmd.run(argv, dir, timeout)
   if not result or not result.ok then
     err = cmd.failure(argv, result, err)
-    if not result and executable == "wt" then
-      err = err .. ". Add Worktrunk to the Rex server's PATH or set wt in setup()."
+    if not result then
+      err = err .. ". Add Worktrunk’s directory to extra_path in setup()."
     elseif err:lower():find("approv") then
       err = err .. "\nReview hook approvals in an interactive Worktrunk terminal."
     end

@@ -19,7 +19,7 @@ function M.pick(project)
   if not out then
     ui.notice("Could Not List Pull Requests", {
       err,
-      "Check that gh is on the Rex server's PATH and signed in to GitHub.",
+      "Check extra_path in setup() and gh auth status.",
     })
     return
   end

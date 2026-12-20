@@ -1,10 +1,10 @@
 local package_name = ...
+local cmd = require(package_name .. ".command")
 local discovery = require(package_name .. ".discovery")
 local navigation = require(package_name .. ".navigation")
 local projects = require(package_name .. ".projects")
 local removal = require(package_name .. ".removal")
 local worktrees = require(package_name .. ".worktrees")
-local wt = require(package_name .. ".worktrunk")
 local M = {}
 
 local function action(name, title, run)
@@ -29,8 +29,8 @@ local function in_project(run)
 end
 
 function M.setup(options)
+  cmd.configure(options and options.extra_path)
   discovery.configure(options and options.roots)
-  wt.configure(options and options.wt)
   if not options or options.new_tabs_in_repo ~= false then
     -- Named actions can queue native client actions; key callbacks cannot fall through.
     rex.action({

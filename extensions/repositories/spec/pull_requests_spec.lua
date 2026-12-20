@@ -65,7 +65,7 @@ describe("pull request browsing and checkout", function()
     assert.is_nil(prs.pick(project))
     assert.stub(ui.notice).was_called_with("Could Not List Pull Requests", {
       "gh: not found",
-      "Check that gh is on the Rex server's PATH and signed in to GitHub.",
+      "Check extra_path in setup() and gh auth status.",
     })
     assert.stub(ui.pick).was_not_called()
   end)
