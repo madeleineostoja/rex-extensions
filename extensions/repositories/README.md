@@ -40,7 +40,8 @@ To leave **⌘T** unbound by Repositories, add `new_tabs_in_repo = false` to the
 Open **Worktrees** to see the project’s checkouts, including ones you created outside Rex.
 
 - **Resume work:** Select a worktree to open a tab named after its branch. If the extension already has a tab for that worktree, Rex focuses it instead.
-- **Start a task:** Type a branch name like `fix/login` and select it. If there’s no worktree for that branch, Worktrunk creates one. If the branch is new too, Worktrunk creates it from the default base.
+- **Start a task:** Type a branch name like `fix/login` and select it. If the branch does not exist locally, the extension fetches before asking Worktrunk to check out a matching remote-tracking branch or create a new branch.
+- **Base for new branches:** The extension uses the default branch of `origin`, or of the only remote if there is no `origin`. It does not pull or advance your local default branch. If fetch fails or the remote default is unknown, you can cancel or use the base shown in the prompt. With no remotes configured, Worktrunk uses its usual default base.
 
 Closing a tab leaves the worktree on disk. You can reopen it later or [remove it when you’re done](#clean-up-finished-work).
 

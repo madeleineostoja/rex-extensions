@@ -103,11 +103,59 @@ end
 
 function M.fetch_remotes(dir)
   -- The current branch's remote may not be the one Worktrunk checks.
-  cmd.run(
+  local out, err = cmd.output(
     { "git", "fetch", "--all", "--no-tags", "--no-prune", "--no-recurse-submodules" },
     dir,
     30
   )
+  if not out then
+    return nil, err
+  end
+  return true
+end
+
+function M.remotes(dir)
+  local out, err = git(dir, "remote")
+  if not out then
+    return nil, err
+  end
+  local remotes = {}
+  for remote in out:gmatch("[^\n]+") do
+    remotes[#remotes + 1] = remote
+  end
+  return remotes
+end
+
+function M.remote_refs(dir, remotes, name)
+  local primary = #remotes == 1 and remotes[1] or nil
+  local branches = {}
+  local args = { "for-each-ref", "--format=%(refname)%09%(symref)" }
+  for _, remote in ipairs(remotes) do
+    if remote == "origin" then
+      primary = remote
+    end
+    local ref = "refs/remotes/" .. remote .. "/" .. name
+    branches[ref] = true
+    args[#args + 1] = ref
+  end
+  local prefix = primary and "refs/remotes/" .. primary .. "/"
+  local head = prefix and prefix .. "HEAD"
+  if head then
+    args[#args + 1] = head
+  end
+  local out, err = git(dir, unpack(args))
+  if not out then
+    return nil, err
+  end
+  local refs = {}
+  for ref, target in out:gmatch("([^\n\t]+)\t([^\n]*)\n") do
+    if ref == head and target:sub(1, #prefix) == prefix then
+      refs.base = target
+    elseif branches[ref] and target == "" then
+      refs.branch = true
+    end
+  end
+  return refs
 end
 
 function M.identity(project, row)

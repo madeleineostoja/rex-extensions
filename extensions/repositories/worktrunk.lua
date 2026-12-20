@@ -35,10 +35,14 @@ function M.is_pr_reference(target)
     or url:match("^/.+/%-/merge_requests/%d+/") ~= nil
 end
 
-function M.switch(dir, target, create)
+function M.switch(dir, target, create, base)
   local args = { "switch", "--no-cd", "--format=json" }
   if create then
     args[#args + 1] = "--create"
+    if base then
+      args[#args + 1] = "--base"
+      args[#args + 1] = base
+    end
   end
   args[#args + 1] = target
   local out, err = run(dir, 60, unpack(args))

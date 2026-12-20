@@ -54,8 +54,8 @@ local function choose_checkout(project, matches)
   return choice and matches[tonumber(choice)]
 end
 
-local function switch(ctx, project, target, create)
-  local result, err = wt.switch(project.primary, target, create)
+local function switch(ctx, project, target, create, base)
+  local result, err = wt.switch(project.primary, target, create, base)
   if not result then
     return ui.notice("Could Not Open Worktree", {
       err,
@@ -91,7 +91,41 @@ function M.intent(project, rows, name)
   end
   local exists, err = git.has_branch(project.primary, name)
   assert(exists ~= nil, err)
-  return exists and "checkout" or "create"
+  return exists and "checkout" or "missing"
+end
+
+local function create_or_checkout(ctx, project, name)
+  local dir = project.primary
+  local remotes = assert(git.remotes(dir))
+  if #remotes == 0 then
+    return switch(ctx, project, name, true)
+  end
+
+  local fetched, err = git.fetch_remotes(dir)
+  local refs = assert(git.remote_refs(dir, remotes, name))
+  if not fetched or (not refs.branch and not refs.base) then
+    local title = fetched and "Remote Default Branch Unknown" or "Could Not Fetch Remotes"
+    local action = "Create from Worktrunk’s default base"
+    if refs.branch then
+      action = "Check out the cached remote branch"
+    elseif refs.base then
+      action = "Create from cached " .. refs.base:sub(#"refs/remotes/" + 1)
+    end
+    local choice = ui.pick({
+      title = title .. " · " .. projects.label(project),
+      items = {
+        { id = "cancel", title = "Cancel", subtitle = err and path.display(err) },
+        { id = "continue", title = path.display(action) },
+      },
+    })
+    if choice ~= "continue" then
+      return
+    end
+  end
+  if refs.branch then
+    return switch(ctx, project, name, false)
+  end
+  return switch(ctx, project, name, true, refs.base)
 end
 
 local function open_branch(ctx, project, name)
@@ -107,8 +141,10 @@ local function open_branch(ctx, project, name)
         return open(ctx, project, row)
       end
       return
-    elseif kind ~= "invalid" then
-      return switch(ctx, project, name, kind == "create")
+    elseif kind == "checkout" then
+      return switch(ctx, project, name, false)
+    elseif kind == "missing" then
+      return create_or_checkout(ctx, project, name)
     end
     name = ui.input({
       title = "Invalid Branch Name · " .. projects.label(project),

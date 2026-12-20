@@ -24,6 +24,9 @@ describe("worktree creation", function()
     stub(git, "inventory", {})
     stub(git, "branch_name", true)
     stub(git, "has_branch", false)
+    stub(git, "remotes", { "origin" })
+    stub(git, "fetch_remotes", true)
+    stub(git, "remote_refs", { base = "refs/remotes/origin/main" })
   end)
 
   after_each(function()
@@ -40,6 +43,9 @@ describe("worktree creation", function()
     git.inventory:revert()
     git.branch_name:revert()
     git.has_branch:revert()
+    git.remotes:revert()
+    git.fetch_remotes:revert()
+    git.remote_refs:revert()
   end)
 
   local function enter(name)
@@ -58,6 +64,7 @@ describe("worktree creation", function()
     worktrees.run({}, project)
     assert.stub(wt.switch).was_not_called()
     assert.stub(pull_requests.pick).was_not_called()
+    assert.stub(git.fetch_remotes).was_not_called()
   end)
 
   it("opens the resolved branch from the nested pull request picker", function()
@@ -66,8 +73,9 @@ describe("worktree creation", function()
     wt.switch.returns({ path = "/checkout", branch = "contributor/fix" }, nil)
     local ctx = {}
     worktrees.run(ctx, project)
-    assert.stub(wt.switch).was_called_with(project.primary, "pr:42", false)
+    assert.stub(wt.switch).was_called_with(project.primary, "pr:42", false, nil)
     assert.stub(git.branch_name).was_not_called()
+    assert.stub(git.fetch_remotes).was_not_called()
     local row = { path = "/checkout", branch = "contributor/fix" }
     assert.stub(git.checkout).was_called_with(project, row)
     assert.stub(navigation.open).was_called_with(ctx, project, row)
@@ -88,25 +96,84 @@ describe("worktree creation", function()
   it("delegates a pasted PR URL without creating a branch by that name", function()
     local url = "https://github.com/org/repo/pull/42/files"
     enter(url)
-    assert.stub(wt.switch).was_called_with(project.primary, url, false)
+    assert.stub(wt.switch).was_called_with(project.primary, url, false, nil)
     assert.stub(git.branch_name).was_not_called()
   end)
 
-  it(
-    "passes an explicit new name to Worktrunk with its default base and does not retry on failure",
-    function()
-      enter("feat/new")
-      assert.stub(wt.switch).was_called_with(project.primary, "feat/new", true)
-      assert.stub(wt.switch).was_called(1)
-      assert.stub(ui.notice).was_called()
-    end
-  )
+  it("fetches before choosing a new branch's base and does not retry creation", function()
+    git.remote_refs.invokes(function()
+      assert.stub(git.fetch_remotes).was_called_with(project.primary)
+      return { base = "refs/remotes/origin/trunk" }
+    end)
+    enter("feat/new")
+    assert
+      .stub(wt.switch)
+      .was_called_with(project.primary, "feat/new", true, "refs/remotes/origin/trunk")
+    assert.stub(wt.switch).was_called(1)
+    assert.stub(ui.notice).was_called()
+  end)
+
+  it("checks out a branch found on a remote instead of creating a new branch", function()
+    git.remote_refs.returns({ branch = true, base = "refs/remotes/origin/main" })
+    enter("feat/remote")
+    assert.stub(wt.switch).was_called_with(project.primary, "feat/remote", false, nil)
+  end)
+
+  it("uses Worktrunk's default base without fetching in a local-only repo", function()
+    git.remotes.returns({})
+    enter("feat/new")
+    assert.stub(git.fetch_remotes).was_not_called()
+    assert.stub(wt.switch).was_called_with(project.primary, "feat/new", true, nil)
+  end)
+
+  it("does not create a branch when the user cancels after a fetch failure", function()
+    git.fetch_remotes.returns(nil, "Offline")
+    local calls = 0
+    ui.pick.invokes(function()
+      calls = calls + 1
+      return calls == 1 and { text = "feat/new" } or "cancel"
+    end)
+    worktrees.run({}, project)
+    assert.equals(2, calls)
+    assert.stub(wt.switch).was_not_called()
+  end)
+
+  it("uses the cached base only when the user chooses to continue after a fetch failure", function()
+    git.fetch_remotes.returns(nil, "Offline")
+    ui.pick.invokes(function(spec)
+      if spec.allow_other then
+        return { text = "feat/new" }
+      end
+      assert.stub(wt.switch).was_not_called()
+      assert.matches("Could Not Fetch Remotes", spec.title, 1, true)
+      return "continue"
+    end)
+    worktrees.run({}, project)
+    assert
+      .stub(wt.switch)
+      .was_called_with(project.primary, "feat/new", true, "refs/remotes/origin/main")
+  end)
+
+  it("asks before using Worktrunk's default when the remote default is unknown", function()
+    git.remote_refs.returns({})
+    ui.pick.invokes(function(spec)
+      if spec.allow_other then
+        return { text = "feat/new" }
+      end
+      assert.stub(wt.switch).was_not_called()
+      assert.matches("Remote Default Branch Unknown", spec.title, 1, true)
+      return "continue"
+    end)
+    worktrees.run({}, project)
+    assert.stub(wt.switch).was_called_with(project.primary, "feat/new", true, nil)
+  end)
 
   it("does not recreate an existing branch", function()
     git.has_branch:revert()
     stub(git, "has_branch", true)
     enter("feat/existing")
-    assert.stub(wt.switch).was_called_with(project.primary, "feat/existing", false)
+    assert.stub(wt.switch).was_called_with(project.primary, "feat/existing", false, nil)
+    assert.stub(git.fetch_remotes).was_not_called()
   end)
 
   it("resolves exact checkout matches before trying to create anything", function()
