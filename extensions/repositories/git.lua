@@ -101,6 +101,15 @@ function M.repository_identity(project)
   return fingerprint(project.primary, project.id)
 end
 
+function M.fetch_remotes(dir)
+  -- The current branch's remote may not be the one Worktrunk checks.
+  cmd.run(
+    { "git", "fetch", "--all", "--no-tags", "--no-prune", "--no-recurse-submodules" },
+    dir,
+    30
+  )
+end
+
 function M.identity(project, row)
   local root = M.checkout(project, row)
   local gitdir = root and git_path(root, "--absolute-git-dir")

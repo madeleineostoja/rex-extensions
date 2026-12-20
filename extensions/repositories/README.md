@@ -61,7 +61,7 @@ Choose a command from the palette:
 - **Clean Up Worktrees** previews worktrees and local branches whose changes have been integrated, including branches without a checkout. Choose **Clean Up** to confirm. Worktrunk checks again before removal, so the final list can change.
 - **Remove Worktrees** lets you pick individual worktrees. Choose **Remove Selected** to confirm. Worktrunk can remove a clean checkout with unmerged commits while keeping its branch.
 
-Worktrunk decides which local branches to delete. Neither command deletes remote branches or forces removal. An **Open** label only identifies tabs the extension opened, not other terminals or apps.
+Both commands try to fetch before showing the picker so Worktrunk can see recent upstream changes. They do not pull or update your checkout. Worktrunk decides which local branches to delete. Neither command deletes remote branches or forces removal. An **Open** label only identifies tabs the extension opened, not other terminals or apps.
 
 ## Troubleshooting
 

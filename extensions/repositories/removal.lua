@@ -111,6 +111,7 @@ function M.cleanup(_, project)
   assert(git.inventory(project))
   local identity = assert(git.repository_identity(project))
   local title = "Clean Up · " .. projects.label(project)
+  git.fetch_remotes(project.primary)
   local candidates = assert(wt.preview(project.primary))
   if #candidates == 0 then
     return ui.notice(title, { "Nothing eligible for cleanup." })
@@ -200,6 +201,7 @@ function M.remove(_, project)
   if #items == 0 then
     return ui.notice(title, { "No linked worktrees to remove." })
   end
+  git.fetch_remotes(project.primary)
   local choices = ui.pick({
     title = title,
     placeholder = "May delete ignored files and integrated local branches",
