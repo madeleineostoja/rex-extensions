@@ -106,20 +106,10 @@ function M.cleanup(dir)
   return rows, failure, diagnostics
 end
 
-function M.remove(dir, checkout)
-  local rows, err =
-    results(run(dir, 120, "remove", "--foreground", "--format=json", "--", checkout))
-  local row = rows and rows[1]
-  if
-    not row
-    or #rows ~= 1
-    or row.kind ~= "worktree"
-    or row.path ~= checkout
-    or type(row.branch_outcome) ~= "string"
-  then
-    return nil, err or "Worktrunk did not confirm removal of the selected checkout."
-  end
-  return row, err
+function M.remove(dir, paths)
+  -- With no targets Worktrunk would remove the current checkout.
+  assert(#paths > 0)
+  return results(run(dir, 120, "remove", "--format=json", "--", unpack(paths)))
 end
 
 return M

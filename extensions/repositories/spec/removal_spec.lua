@@ -1,3 +1,4 @@
+local match = require("luassert.match")
 local git = require("repositories.git")
 local removal = require("repositories.removal")
 local registry = require("repositories.registry")
@@ -28,6 +29,9 @@ describe("worktree maintenance", function()
   local a = { path = "/a", branch = "a", head = "abc" }
   local b = { path = "/b", branch = "b", head = "def" }
 
+  local deleted =
+    { kind = "worktree", path = b.path, branch = b.branch, branch_outcome = "deleted" }
+
   before_each(function()
     stub(git, "inventory", { { path = project.primary }, a, b })
     stub(git, "identity", "identity")
@@ -36,7 +40,8 @@ describe("worktree maintenance", function()
     stub(navigation, "sessions", {})
     stub(registry, "read", { projects = {} })
     stub(ui, "pick")
-    stub(wt, "remove", { branch_outcome = "deleted" })
+    stub(wt, "remove", { deleted })
+    stub(ui, "notice")
     stub(wt, "preview", { { kind = "worktree", path = "/a", branch = "a", branch_deleted = true } })
     stub(wt, "cleanup", {})
   end)
@@ -49,6 +54,7 @@ describe("worktree maintenance", function()
     navigation.sessions:revert()
     registry.read:revert()
     ui.pick:revert()
+    ui.notice:revert()
     wt.remove:revert()
     wt.preview:revert()
     wt.cleanup:revert()
@@ -86,9 +92,31 @@ describe("worktree maintenance", function()
       return { "2" }
     end)
     removal.remove({}, project)
-    assert.stub(wt.remove).was_called_with(project.primary, b.path)
+    assert.stub(wt.remove).was_called_with(project.primary, { b.path })
     assert.stub(wt.remove).was_called(1)
     assert.stub(wt.preview).was_not_called()
+  end)
+
+  it("batches selected paths and reports only unconfirmed removals", function()
+    ui.pick.returns({ "1", "2" })
+    wt.remove.returns({ deleted }, "partial failure")
+    removal.remove({}, project)
+    assert.stub(wt.remove).was_called(1)
+    assert.stub(wt.remove).was_called_with(project.primary, { a.path, b.path })
+    assert.stub(ui.notice).was_called_with(match.is_string(), {
+      "partial failure",
+      "/a: not reported removed.",
+    })
+  end)
+
+  it("does not run an untargeted removal when all selections changed", function()
+    ui.pick.invokes(function()
+      git.inventory.returns({ { path = project.primary } })
+      return { "1" }
+    end)
+    removal.remove({}, project)
+    assert.stub(wt.remove).was_not_called()
+    assert.stub(ui.notice).was_called(1)
   end)
 
   it(
@@ -106,7 +134,7 @@ describe("worktree maintenance", function()
       end)
       wt.remove.invokes(function()
         git.inventory.returns({ { path = project.primary }, a })
-        return { branch_outcome = "deleted" }
+        return { deleted }
       end)
       local ok, err = pcall(removal.remove, {}, project)
       update:revert()
