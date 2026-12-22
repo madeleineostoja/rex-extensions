@@ -56,10 +56,20 @@ end
 
 local function switch(ctx, project, target, create, base)
   local result, err = wt.switch(project.primary, target, create, base)
+  if err and err:lower():find("needs approval", 1, true) then
+    return ui.notice("Worktrunk Needs Approval", {
+      "In this repository’s terminal, run:",
+      "wt config approvals add",
+      "Review each command before approving.",
+      result and "Open the checkout from Worktrees." or "Check Worktrees before retrying.",
+      result and result.path,
+    })
+  end
   if not result then
     return ui.notice("Could Not Open Worktree", {
       err,
-      "Check Worktrees before retrying; setup may have created the checkout.",
+      "The checkout may already exist.",
+      "Check Worktrees before retrying.",
     })
   end
   if not err then

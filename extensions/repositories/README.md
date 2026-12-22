@@ -75,5 +75,5 @@ Both commands try to fetch before showing the picker so Worktrunk can see recent
   ```
 
   Repositories searches these directories in order before the server’s `PATH`. This also applies to tools Worktrunk starts, such as `gh` and `glab`. It does not change your terminals or other extensions. To select a specific Worktrunk installation, put the directory containing `wt` first in `extra_path`.
-- **Worktree creation failed?** Check **Worktrees** before retrying. The checkout may already exist. If a hook needs approval, review it in an interactive Worktrunk session.
+- **Worktree creation failed?** Check **Worktrees** before retrying. The checkout may already exist. If a hook needs approval, run `wt config approvals add` in the repository’s terminal. Confirm only if you trust all the commands shown.
 - **Wrong repository?** Sessions opened through **Repositories** stay tied to that project even if you change directories. In other sessions, **Worktrees** uses the focused terminal’s repository or asks you to pick one.

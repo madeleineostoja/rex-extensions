@@ -53,6 +53,18 @@ describe("worktree creation", function()
     worktrees.run({}, project)
   end
 
+  it("shows the manual approval command on its own picker row", function()
+    wt.switch.returns(nil, "wt: ▲ repo needs approval to execute 1 command:\n  setup")
+    enter("feat/new")
+    assert.stub(ui.notice).was_called_with("Worktrunk Needs Approval", {
+      "In this repository’s terminal, run:",
+      "wt config approvals add",
+      "Review each command before approving.",
+      "Check Worktrees before retrying.",
+    })
+    assert.stub(wt.switch).was_called(1)
+  end)
+
   it("does not query pull requests or change checkouts until requested", function()
     git.inventory.returns({ { path = "/repo", branch = "main" } })
     ui.pick.invokes(function(spec)
